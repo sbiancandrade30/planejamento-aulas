@@ -20404,7 +20404,7 @@ renderTasks=function(...args){
 installCompactTaskControls();
 
 // Planejamento EAD: os registros continuam no eadModules da turma ativa.
-const EP_TYPES={R:'Leitura e resumo',A:'Atividade',LER:'Somente leitura','LER/A':'Leitura e atividade'};
+const EP_TYPES={R:'Leitura e resumo',S:'Somente resumo',A:'Atividade',LER:'Somente leitura','LER/A':'Leitura e atividade'};
 const EP_STATUS={planejado:'Planejado',disponibilizado:'Disponibilizado aos alunos',concluido:'Concluído',reprogramado:'Reprogramado',cancelado:'Cancelado'};
 const EP_DISCIPLINES=[
   ['Relações Socioprofissionais, Cidadania e Ética','#86b96b','relacoes'],['Planejamento','#e28b35','planejamento'],['Eletromecânica EAD','#244583','eletromecanica'],['Plásticos EAD','#d85353','plastico'],['Raciocínio Lógico','#287c50','raciocinio'],['Transformação Digital','#65b4dd','transformacao digital'],['Ensaios','#e2ba35','ensaios'],['Processos','#dd83ac','processos']
@@ -20433,7 +20433,7 @@ function epColor(disc){
 }
 function epLegacyType(mod){
   if(EP_TYPES[mod.eadType])return mod.eadType;
-  const types=getEadTipos(mod);if(types.includes('resumo'))return 'R';
+  const types=getEadTipos(mod);if(types.includes('resumo'))return types.some(type=>['leitura','video'].includes(type))?'R':'S';
   const activity=types.some(value=>['atividade','avaliativa','questionario'].includes(value));
   return activity&&(types.includes('leitura')||types.includes('video'))?'LER/A':activity?'A':'LER';
 }
@@ -20451,7 +20451,7 @@ function epEnsureDiscipline(name){
   if(!state.disciplineAppearance?.[name]?.color){const color=epColor(name);(state.disciplineAppearance||= {})[name]={...plannerDisciplineStyle(name),color};}
 }
 function epRecordKey(date){let slot=1;while(state.eadModules['ead_'+date+'_'+slot])slot++;return 'ead_'+date+'_'+slot;}
-function epData(row){return {disc:row.disc,aula:row.lesson?'Aula '+row.lesson:'',eadType:row.type,tipos:row.type==='R'?['leitura','video','resumo']:row.type==='A'?['avaliativa']:row.type==='LER/A'?['leitura','avaliativa']:['leitura'],tipo:row.type==='A'?'avaliativa':'leitura',planningStatus:row.status||'planejado',obs:row.obs||'',desc:row.desc||'',materialUrl:row.materialUrl||'',activityUrl:row.activityUrl||''};}
+function epData(row){return {disc:row.disc,aula:row.lesson?'Aula '+row.lesson:'',eadType:row.type,tipos:row.type==='R'?['leitura','video','resumo']:row.type==='S'?['resumo']:row.type==='A'?['avaliativa']:row.type==='LER/A'?['leitura','avaliativa']:['leitura'],tipo:row.type==='A'?'avaliativa':row.type==='S'?'resumo':'leitura',planningStatus:row.status||'planejado',obs:row.obs||'',desc:row.desc||'',materialUrl:row.materialUrl||'',activityUrl:row.activityUrl||''};}
 function epFingerprint(row){return [row.date,epNormalize(row.disc),String(row.lesson),row.type].join('|');}
 function epMutation(label,apply){if(isProfessorMode())return showToast('Esta área de edição é do administrador.',true);if(commitProductivity(label,apply)){rebuildAllDiscSelects();renderEad();return true;}return false;}
 function epOptions(map,value){return Object.entries(map).map(([key,label])=>'<option value="'+epEscape(key)+'"'+(key===value?' selected':'')+'>'+epEscape(label)+'</option>').join('');}
@@ -20560,7 +20560,7 @@ function epWeekHtml(dates,rows){
   }).join('')+'</div>';
 }
 function epMonths(start,end){const result=[];let current=start.slice(0,7);while(current<=end.slice(0,7)){result.push(current);const date=epDay(current+'-01');date.setMonth(date.getMonth()+1);current=localDateKey(date).slice(0,7);if(result.length>120)break;}return result;}
-function epLegendHtml(rows){const names=[...new Set(rows.map(row=>row.disc))];return '<div class="ep-legend">'+(names.length?names:EP_DISCIPLINES.map(([name])=>epResolveDisc(name))).map(name=>'<span><i style="background:'+epColor(name)+'"></i>'+epEscape(name)+'</span>').join('')+'</div><div class="ep-type-legend">R: leitura + resumo · A: atividade · LER: leitura · LER/A: leitura + atividade · X: sem aula · <span class="ep-purple-line"></span> presencial sem EAD</div>';}
+function epLegendHtml(rows){const names=[...new Set(rows.map(row=>row.disc))];return '<div class="ep-legend">'+(names.length?names:EP_DISCIPLINES.map(([name])=>epResolveDisc(name))).map(name=>'<span><i style="background:'+epColor(name)+'"></i>'+epEscape(name)+'</span>').join('')+'</div><div class="ep-type-legend">R: leitura + resumo · S: somente resumo · A: atividade · LER: leitura · LER/A: leitura + atividade · X: sem aula · <span class="ep-purple-line"></span> presencial sem EAD</div>';}
 function epRender(){
   const parent=document.getElementById('viewEad');if(!parent)return;
   if(epClassContext!==getActiveClassId()){epClassContext=getActiveClassId();epDiscFilter='';epStatusFilter='';}
@@ -20631,7 +20631,7 @@ function epOpenSettings(){
 function epOpenSequence(){
   if(isProfessorMode())return;const period=epPeriod();
   const dialog=plannerDialog('eadSequence','Cadastro em sequência',
-    '<p>Distribui somente nos dias úteis disponíveis, respeitando feriados, dias sem aula e sem EAD. Nada é salvo antes da prévia.</p><form id="epSequenceForm"><div class="ep-fields"><label>Disciplina<select id="epSeqDisc">'+epDiscOptions(epDiscFilter)+'</select></label>'+epDateInput('epSeqStart','Começar em',epAnchor<period.start?period.start:epAnchor)+'<label>Primeira aula<input id="epSeqFirst" type="number" min="1" step="1" value="1" required></label><label>Quantidade de aulas<input id="epSeqCount" type="number" min="1" step="1" value="3" required></label><label>Distribuição<select id="epSeqPattern"><option value="R,A">Leitura e resumo (R), depois atividade (A)</option><option value="LER,A">Leitura (LER), depois atividade (A)</option><option value="LER/A">Leitura e atividade no mesmo dia (LER/A)</option><option value="R">Somente leitura e resumo (R)</option></select></label></div><label class="ep-checkbox"><input type="checkbox" id="epSeqOccupied"> Permitir usar dias que já têm tarefas EAD</label><p id="epSequenceError" role="status"></p><button type="submit" class="btn btn-primary">Conferir distribuição</button></form>');
+    '<p>Distribui somente nos dias úteis disponíveis, respeitando feriados, dias sem aula e sem EAD. Nada é salvo antes da prévia.</p><form id="epSequenceForm"><div class="ep-fields"><label>Disciplina<select id="epSeqDisc">'+epDiscOptions(epDiscFilter)+'</select></label>'+epDateInput('epSeqStart','Começar em',epAnchor<period.start?period.start:epAnchor)+'<label>Primeira aula<input id="epSeqFirst" type="number" min="1" step="1" value="1" required></label><label>Quantidade de aulas<input id="epSeqCount" type="number" min="1" step="1" value="3" required></label><label>Distribuição<select id="epSeqPattern"><option value="R,A">Leitura e resumo (R), depois atividade (A)</option><option value="LER,A">Leitura (LER), depois atividade (A)</option><option value="LER/A">Leitura e atividade no mesmo dia (LER/A)</option><option value="R">Leitura e resumo (R)</option><option value="S">Somente resumo (S)</option></select></label></div><label class="ep-checkbox"><input type="checkbox" id="epSeqOccupied"> Permitir usar dias que já têm tarefas EAD</label><p id="epSequenceError" role="status"></p><button type="submit" class="btn btn-primary">Conferir distribuição</button></form>');
   dialog.querySelector('form').onsubmit=event=>{event.preventDefault();try{
     const start=dialog.querySelector('#epSeqStart').value,count=Number(dialog.querySelector('#epSeqCount').value),first=Number(dialog.querySelector('#epSeqFirst').value),disc=dialog.querySelector('#epSeqDisc').value,pattern=dialog.querySelector('#epSeqPattern').value.split(','),occupied=dialog.querySelector('#epSeqOccupied').checked;
     if(!epValidDate(start)||!Number.isInteger(count)||count<1||!Number.isInteger(first)||first<1)throw Error('Confira as datas e a quantidade de aulas.');
@@ -20646,16 +20646,16 @@ function epOpenSequence(){
 }
 function epTemplates(){return {read:'leia o material e assista aos vídeos da Aula {aula}',onlyRead:'leia o material da Aula {aula}',summary:'faça o resumo e envie foto da Aula {aula}',activity:'realize a ATIVIDADE AVALIATIVA da Aula {aula}',...(epMeta().messageTemplates||{})};}
 function epMessageFormats(){
-  const defaults={R:'Leia o material, assista aos vídeos da AULA {aula} da disciplina de {disciplina}, faça o resumo e envie foto.',A:'Finalize a AULA {aula} da disciplina de {disciplina} realizando a ATIVIDADE AVALIATIVA.',LER:'Leia o material da AULA {aula} da disciplina de {disciplina}.','LER/A':'Leia o material da AULA {aula} da disciplina de {disciplina} e realize a ATIVIDADE AVALIATIVA.'};
-  if(epMeta().messageTemplates){const previous=epTemplates();Object.assign(defaults,{R:'{disciplina}: '+previous.read+'; '+previous.summary,A:'{disciplina}: '+previous.activity,LER:'{disciplina}: '+previous.onlyRead,'LER/A':'{disciplina}: '+previous.onlyRead+'; '+previous.activity});}
+  const defaults={S:'Faça o resumo da AULA {aula} da disciplina de {disciplina} e envie foto.',R:'Leia o material, assista aos vídeos da AULA {aula} da disciplina de {disciplina}, faça o resumo e envie foto.',A:'Finalize a AULA {aula} da disciplina de {disciplina} realizando a ATIVIDADE AVALIATIVA.',LER:'Leia o material da AULA {aula} da disciplina de {disciplina}.','LER/A':'Leia o material da AULA {aula} da disciplina de {disciplina} e realize a ATIVIDADE AVALIATIVA.'};
+  if(epMeta().messageTemplates){const previous=epTemplates();Object.assign(defaults,{S:'{disciplina}: '+previous.summary,R:'{disciplina}: '+previous.read+'; '+previous.summary,A:'{disciplina}: '+previous.activity,LER:'{disciplina}: '+previous.onlyRead,'LER/A':'{disciplina}: '+previous.onlyRead+'; '+previous.activity});}
   return {...defaults,...(epMeta().messageFormats||{})};
 }
 function epBuildMessage(week){
   const start=epMonday(week),end=epShift(start,4),formats=epMessageFormats(),lines=[],groups=new Map();
   for(const row of epRows().filter(row=>row.date>=start&&row.date<=end&&row.status!=='cancelado'&&epAvailable(row.date))){const key=[row.date,row.disc,row.lesson].join('|');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row);}
   for(const rows of groups.values()){
-    const row=rows[0],types=new Set(rows.map(item=>item.type)),read=types.has('R')||types.has('LER')||types.has('LER/A'),summary=types.has('R'),activity=types.has('A')||types.has('LER/A');
-    let text=summary?formats.R:read&&activity?formats['LER/A']:activity?formats.A:formats.LER;
+    const row=rows[0],types=new Set(rows.map(item=>item.type)),read=types.has('R')||types.has('LER')||types.has('LER/A'),summary=types.has('R')||types.has('S'),activity=types.has('A')||types.has('LER/A');
+    let text=summary?(read?formats.R:formats.S):read&&activity?formats['LER/A']:activity?formats.A:formats.LER;
     if(summary&&activity)text+=' '+formats.A;
     text=text.replaceAll('{aula}',row.lesson||'—').replaceAll('{disciplina}',row.disc);
     let line='• '+fmtDate(epDay(row.date))+' '+['dom','seg','ter','qua','qui','sex','sáb'][epDay(row.date).getDay()]+': '+text;
@@ -20668,9 +20668,10 @@ function epOpenMessage(){
   const dialog=plannerDialog('eadMessage','Gerar comunicado semanal','<p id="epMessageClass"></p><label>Turma<select id="epMessageClassSelect">'+epClassOptions()+'</select></label>'+epDateInput('epMessageWeek','Semana que contém a data',epAnchor)+'<button class="btn btn-outline" id="epMessageGenerate">Gerar / atualizar mensagem</button><textarea id="epMessageText" rows="13" aria-label="Mensagem editável para os alunos"></textarea><details><summary>Personalizar textos</summary><p>Use {aula} para inserir o número da aula.</p><label>Leitura e vídeos (R)<input id="epTextRead"></label><label>Somente leitura (LER)<input id="epTextOnlyRead"></label><label>Resumo<input id="epTextSummary"></label><label>Atividade<input id="epTextActivity"></label><button class="btn btn-outline" id="epSaveTexts">Salvar textos desta turma</button></details><p id="epMessageFeedback" role="status"></p><button class="btn btn-primary" id="epCopyMessage">Copiar comunicado completo</button>');
   dialog.querySelector('#epMessageClass').textContent='Turma: '+(getActiveClass()?.nome||classId);dialog.querySelector('#epTextRead').value=templates.R;dialog.querySelector('#epTextOnlyRead').value=templates.LER;dialog.querySelector('#epTextSummary').value=templates['LER/A'];dialog.querySelector('#epTextActivity').value=templates.A;
   dialog.querySelectorAll('details label').forEach((label,i)=>label.firstChild.textContent=['Leitura e resumo (R)','Somente leitura (LER)','Leitura e atividade (LER/A)','Atividade (A)'][i]);dialog.querySelector('details p').textContent='Use {aula} e {disciplina}. A data será colocada automaticamente no começo de cada item.';
+  const summaryLabel=document.createElement('label');summaryLabel.textContent='Somente resumo (S)';const summaryInput=document.createElement('input');summaryInput.id='epTextSummaryOnly';summaryInput.value=templates.S;summaryLabel.append(summaryInput);dialog.querySelector('#epSaveTexts').before(summaryLabel);
   dialog.querySelector('#epMessageClassSelect').onchange=event=>{const id=event.target.value;dialog.close();changeActiveClass(id);epOpenMessage();};
   const generate=()=>{if(getActiveClassId()!==classId)return;const date=dialog.querySelector('#epMessageWeek').value;if(epValidDate(date))dialog.querySelector('#epMessageText').value=epBuildMessage(date);};generate();dialog.querySelector('#epMessageGenerate').onclick=generate;
-  dialog.querySelector('#epSaveTexts').onclick=()=>{if(getActiveClassId()!==classId)return;const read=dialog.querySelector('#epTextRead').value.trim(),onlyRead=dialog.querySelector('#epTextOnlyRead').value.trim(),summary=dialog.querySelector('#epTextSummary').value.trim(),activity=dialog.querySelector('#epTextActivity').value.trim();if(!read||!onlyRead||!summary||!activity)return;epMutation('textos do comunicado EAD',()=>{epWriteMeta().messageFormats={R:read,LER:onlyRead,'LER/A':summary,A:activity};});generate();};
+  dialog.querySelector('#epSaveTexts').onclick=()=>{if(getActiveClassId()!==classId)return;const read=dialog.querySelector('#epTextRead').value.trim(),onlyRead=dialog.querySelector('#epTextOnlyRead').value.trim(),summary=dialog.querySelector('#epTextSummary').value.trim(),activity=dialog.querySelector('#epTextActivity').value.trim(),onlySummary=dialog.querySelector('#epTextSummaryOnly').value.trim();if(!read||!onlyRead||!summary||!activity||!onlySummary)return;epMutation('textos do comunicado EAD',()=>{epWriteMeta().messageFormats={R:read,LER:onlyRead,'LER/A':summary,A:activity,S:onlySummary};});generate();};
   if(isProfessorMode())dialog.querySelector('#epSaveTexts').disabled=true;
   dialog.querySelector('#epCopyMessage').onclick=async()=>{const field=dialog.querySelector('#epMessageText');try{await navigator.clipboard.writeText(field.value);dialog.querySelector('#epMessageFeedback').textContent='Comunicado copiado.';}catch(_){field.focus();field.select();const copied=document.execCommand('copy');dialog.querySelector('#epMessageFeedback').textContent=copied?'Comunicado copiado.':'Texto selecionado. Use Ctrl+C para copiar.';}};
 }
@@ -20712,7 +20713,7 @@ function epShowPreview(records,title='Conferir importação'){
 }
 function epOpenImport(){
   if(isProfessorMode())return;
-  const dialog=plannerDialog('eadImport','Importar planejamento EAD','<p>Importe Excel (.xlsx) ou CSV com as colunas Data, Disciplina, Aula, Tipo, Status, Observações, Material e Atividade. Tipos: R, A, LER, LER/A, X ou PRESENCIAL. Se houver coluna Turma, ela deve corresponder à turma selecionada.</p><input id="epImportFile" type="file" accept=".xlsx,.csv"><p id="epImportError" role="status"></p><div class="ep-dialog-actions"><button class="btn btn-outline" id="epDownloadTemplate">Baixar modelo Excel</button><button class="btn btn-outline" id="epLoadReference">Conferir datas informadas (2026–2027)</button></div><p>O manuscrito não foi recebido. A referência inclui somente as 19 linhas explicitamente conferidas, incluindo três marcações de calendário. Nenhum outro dia será preenchido por suposição.</p>');
+  const dialog=plannerDialog('eadImport','Importar planejamento EAD','<p>Importe Excel (.xlsx) ou CSV com as colunas Data, Disciplina, Aula, Tipo, Status, Observações, Material e Atividade. Tipos: R, S (somente resumo), A, LER, LER/A, X ou PRESENCIAL. Se houver coluna Turma, ela deve corresponder à turma selecionada.</p><input id="epImportFile" type="file" accept=".xlsx,.csv"><p id="epImportError" role="status"></p><div class="ep-dialog-actions"><button class="btn btn-outline" id="epDownloadTemplate">Baixar modelo Excel</button><button class="btn btn-outline" id="epLoadReference">Conferir datas informadas (2026–2027)</button></div><p>O manuscrito não foi recebido. A referência inclui somente as 19 linhas explicitamente conferidas, incluindo três marcações de calendário. Nenhum outro dia será preenchido por suposição.</p>');
   dialog.querySelector('#epDownloadTemplate').onclick=()=>epDownloadWorkbook([],true);
   dialog.querySelector('#epLoadReference').onclick=()=>{dialog.close();epShowPreview(epReferenceRecords(),'Conferir datas já informadas');};
   const classId=getActiveClassId();dialog.querySelector('#epImportFile').onchange=async event=>{const file=event.target.files[0];if(!file)return;try{const records=await epReadPlanningFile(file);if(getActiveClassId()!==classId)throw Error('A turma mudou. Abra a importação novamente.');dialog.close();epShowPreview(records);}catch(error){dialog.querySelector('#epImportError').textContent=error.message;}};
@@ -20796,8 +20797,8 @@ function epActivityGroups(rows){
   for(const row of rows){const key=[row.date,epNormalize(row.disc),row.lesson||row.key].join('|');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row);}
   return [...groups.values()].map(items=>{
     const active=items.filter(row=>row.status!=='cancelado'),source=active.length?active:items,types=new Set(source.map(row=>row.type));
-    const read=types.has('LER')||types.has('LER/A')||types.has('R'),summary=types.has('R'),activity=types.has('A')||types.has('LER/A');
-    const title=summary&&activity?'Leitura, resumo e atividade':summary?'Leitura e resumo':read&&activity?'Leitura e atividade':activity?'Atividade avaliativa':'Ler o material';
+    const read=types.has('LER')||types.has('LER/A')||types.has('R'),summary=types.has('R')||types.has('S'),activity=types.has('A')||types.has('LER/A');
+    const title=summary&&activity?(read?'Leitura, resumo e atividade':'Resumo e atividade'):summary?(read?'Leitura e resumo':'Fazer resumo'):read&&activity?'Leitura e atividade':activity?'Atividade avaliativa':'Ler o material';
     const statuses=new Set(source.map(row=>row.status)),done=active.filter(row=>row.status==='concluido').length;
     const status=!active.length?'cancelado':statuses.size===1?source[0].status:statuses.has('reprogramado')?'reprogramado':'planejado';
     const statusLabel=statuses.size===1?EP_STATUS[status]:done?done+'/'+active.length+' concluídos':'Situações diferentes';
