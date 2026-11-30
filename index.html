@@ -19057,7 +19057,27 @@ dialog[id^=ead] details{margin:12px 0}dialog[id^=ead] summary{cursor:pointer;fon
 .ep-discipline-setting{display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:8px;margin:6px 0}.ep-discipline-setting input[type=color]{width:40px;height:32px;padding:2px;border:1px solid #d1dbe9;border-radius:5px}
 #eadPreview{width:min(1000px,calc(100vw - 24px))}.ep-preview-table{max-height:45vh}
 dialog[id^=ead] [role=status]{color:#9a3412;font-size:11px}
+.ep-copy-toolbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:8px 0;padding:8px;background:#f3f6fb;border-radius:8px}
+.ep-copy-toolbar button{font:inherit;font-size:11px;border:1px solid #d1dceb;border-radius:6px;padding:7px 9px;background:#fff;color:#3d5c89;cursor:pointer}
+.ep-copy-toolbar select{flex:1 1 220px;width:auto!important;max-width:100%}
+#eadTaskDialog #epCopyFeedback{font-size:10px;color:#648068;margin:5px 0}
 @media(max-width:650px){.ep-heading{align-items:flex-start}.ep-actions{margin-left:0}#epDiscFilter{max-width:100%}.ep-view-tabs{width:100%;flex-wrap:wrap}.ep-calendar-cell{min-height:68px;padding:17px 3px 3px}.ep-weekday-labels,.ep-month-grid{gap:3px}.ep-corner-type{font-size:10px;left:3px}.ep-corner-lesson{font-size:10px;left:3px}.ep-corner-date{font-size:8px;right:3px}.ep-disc-dot{width:8px;height:8px;right:3px}.ep-full-months{grid-template-columns:1fr}dialog[id^=ead] .ep-fields{grid-template-columns:1fr}}
+
+.ep-card-week{gap:9px}
+.ep-card-day{padding:8px;background:#edf0f5;border:1px solid #e4e8ee;border-radius:10px;min-height:180px;transition:background .15s,border-color .15s}
+.ep-card-day-head{flex-direction:row;justify-content:space-between;align-items:center;padding:3px 2px 8px;margin:0;border:0;border-radius:0;background:transparent}
+.ep-card-day-head strong{font-size:10px;text-transform:capitalize;font-weight:600;color:#52647d}.ep-card-day-head>span{font-size:9px;color:#95a0b1}
+.ep-card-day-today{background:transparent}.ep-card-day:has(.ep-card-day-today){border-color:#a8c0ec}
+#eadPlanningWorkspace .ep-board-card{padding:10px;gap:6px;border:1px solid #dfe5ee;border-left:1px solid #dfe5ee;border-radius:7px;background:#fff;box-shadow:0 1px 2px #20334d08;cursor:grab}
+#eadPlanningWorkspace .ep-board-card:hover{background:#fff;border-color:#b5c5df;box-shadow:0 2px 5px #20334d0d}
+.ep-board-tag{display:inline-block;align-self:flex-start;font-size:9px;padding:2px 5px;border-radius:4px;font-weight:600;letter-spacing:.02em}
+.ep-board-title{font-size:13px;line-height:1.4;font-weight:600;color:#263c59}
+.ep-board-discipline{font-size:10px;line-height:1.4;color:#8592a7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ep-board-modules{font-size:9px;color:#a0aabc}
+#eadPlanningWorkspace .ep-board-card .ep-week-task-footer{margin-top:2px}
+#eadPlanningWorkspace .ep-week-add{border:0;background:transparent;padding:8px 5px;text-align:left;color:#8592a6}
+.ep-board-dragging{opacity:.45}.ep-board-drop-target{border-color:#6b95e1!important;background:#e1eafb!important}
+#eadActivityGroup{width:min(620px,calc(100vw - 24px))}
 
 </style><script>
 // Acesso às opções de sincronização pelo indicador do cabeçalho.
@@ -20449,7 +20469,7 @@ function epOpenTask(date=epAnchor,key=null,duplicate=false){
     return;
   }
   const dialog=plannerDialog('eadTaskDialog',duplicate?'Duplicar tarefa EAD':row?'Editar tarefa EAD':'Nova tarefa EAD',
-    '<p class="ep-class-name"></p><form id="epTaskForm"><div class="ep-fields"><label>Turma<select id="epTaskClass"'+(row?' disabled':'')+'>'+epClassOptions()+'</select></label>'+epDateInput('epTaskDate','Data',date)+
+    '<p class="ep-class-name"></p><form id="epTaskForm"><div class="ep-copy-toolbar"><button type="button" id="epCopyPrevious">Copiar anterior</button><select id="epCopySource" aria-label="Escolher atividade para copiar"><option value="">Ou escolher outra atividade…</option></select><button type="button" id="epNextLesson" title="Avançar o número da aula em 1">+ Próxima aula</button></div><p id="epCopyFeedback" role="status"></p><div class="ep-fields"><label>Turma<select id="epTaskClass"'+(row?' disabled':'')+'>'+epClassOptions()+'</select></label>'+epDateInput('epTaskDate','Data',date)+
     '<label>Disciplina<select id="epTaskDisc">'+epDiscOptions(row?.disc||epDiscFilter)+'</select></label><label>Número da aula<input id="epTaskLesson" type="number" min="1" step="1" value="'+epEscape(row?.lesson||'')+'" required></label><label>Tipo<select id="epTaskType">'+epOptions(EP_TYPES,row?.type||'R')+'</select></label><label>Status<select id="epTaskStatus">'+epOptions(EP_STATUS,row?.status||'planejado')+'</select></label></div>'+ 
     '<details><summary>Observações e links</summary><label>Observações<textarea id="epTaskObs" rows="2"></textarea></label><label>Link do material<input type="url" id="epTaskMaterial"></label><label>Link da atividade<input type="url" id="epTaskActivity"></label></details><p id="epTaskError" role="status"></p><div class="ep-dialog-actions"><button class="btn btn-primary" type="submit">Salvar tarefa</button>'+
     (row&&!duplicate?'<button type="button" class="btn btn-outline" id="epDuplicate">Duplicar</button><button type="button" class="btn btn-outline" id="epDelete">Excluir tarefa</button>':'')+'</div></form>');
@@ -20457,6 +20477,28 @@ function epOpenTask(date=epAnchor,key=null,duplicate=false){
   dialog.querySelector('#epTaskClass').onchange=event=>{const id=event.target.value;dialog.close();changeActiveClass(id);epOpenTask(date);};
   dialog.querySelector('#epTaskObs').value=row?.obs||row?.desc||'';dialog.querySelector('#epTaskMaterial').value=row?.materialUrl||'';dialog.querySelector('#epTaskActivity').value=row?.activityUrl||'';
   const classId=getActiveClassId(),before=row?JSON.stringify(state.eadModules[key]):null;
+  let copiedContent=null,copiedTypes=null;
+  const sources=epRows().filter(item=>item.key!==key&&item.status!=='cancelado'),sourceSelect=dialog.querySelector('#epCopySource');
+  for(const group of epActivityGroups(sources).reverse()){
+    const representative=group.rows.find(item=>item.type==='R')||group.rows[group.rows.length-1];
+    sourceSelect.add(new Option(fmtDate(epDay(group.date))+' · '+group.disc+' · Aula '+group.lesson+' · '+group.title,representative.key));
+  }
+  function copySource(sourceKey){
+    const source=epRows().find(item=>item.key===sourceKey);
+    if(!source||getActiveClassId()!==classId)return;
+    dialog.querySelector('#epTaskDisc').value=source.disc;dialog.querySelector('#epTaskLesson').value=source.lesson;dialog.querySelector('#epTaskType').value=source.type;dialog.querySelector('#epTaskStatus').value='planejado';
+    dialog.querySelector('#epTaskObs').value=source.obs||source.desc||'';dialog.querySelector('#epTaskMaterial').value=source.materialUrl||'';dialog.querySelector('#epTaskActivity').value=source.activityUrl||'';
+    const original=state.eadModules[sourceKey];copiedContent={};for(const field of ['desc','topic','topicId','materials'])if(original[field]!=null)copiedContent[field]=classClone(original[field],original[field]);copiedTypes=classClone(original,{});
+    sourceSelect.value=sourceKey;dialog.querySelector('#epCopyFeedback').textContent='Copiado: '+source.disc+' · Aula '+source.lesson+'. A data foi mantida. Confira o tipo e salve quando terminar.';
+  }
+  sourceSelect.onchange=()=>{if(sourceSelect.value)copySource(sourceSelect.value);};
+  dialog.querySelector('#epCopyPrevious').onclick=()=>{
+    const targetDate=dialog.querySelector('#epTaskDate').value;
+    const candidates=epRows().filter(item=>item.key!==key&&item.status!=='cancelado'&&(item.date<targetDate||item.date===targetDate&&(!row||item.slot<row.slot)));
+    const previous=candidates[candidates.length-1];
+    if(previous)copySource(previous.key);else dialog.querySelector('#epCopyFeedback').textContent='Não há atividade anterior nesta turma. Você pode escolher outra atividade na lista.';
+  };
+  dialog.querySelector('#epNextLesson').onclick=()=>{const field=dialog.querySelector('#epTaskLesson'),number=Number(field.value);field.value=String(Number.isInteger(number)&&number>=1?number+1:1);};
   dialog.querySelector('#epTaskForm').onsubmit=event=>{
     event.preventDefault();try{
       if(getActiveClassId()!==classId)throw Error('A turma mudou. Abra o cadastro novamente.');
@@ -20464,13 +20506,14 @@ function epOpenTask(date=epAnchor,key=null,duplicate=false){
       if(!epValidDate(targetDate)||!Number.isInteger(Number(lesson))||Number(lesson)<1||!disc)throw Error('Confira a data, a disciplina e o número da aula.');
       if(!epAvailable(targetDate)&&(!row||row.date!==targetDate||dialog.querySelector('#epTaskStatus').value!=='cancelado'))throw Error('Esta data é fim de semana, feriado, sem aula ou sem EAD. Ajuste o calendário, mova ou cancele a tarefa existente.');
       if(targetDate>epPeriod().last&&(!row||row.date!==targetDate))throw Error('A data está depois do último dia EAD configurado. Ajuste o período se necessário.');
-      const data={date:targetDate,lesson,disc,type:dialog.querySelector('#epTaskType').value,status:dialog.querySelector('#epTaskStatus').value,obs:dialog.querySelector('#epTaskObs').value,desc:row?.desc||'',materialUrl:epSafeLink(dialog.querySelector('#epTaskMaterial').value.trim()),activityUrl:epSafeLink(dialog.querySelector('#epTaskActivity').value.trim())};
+      const data={date:targetDate,lesson,disc,type:dialog.querySelector('#epTaskType').value,status:dialog.querySelector('#epTaskStatus').value,obs:dialog.querySelector('#epTaskObs').value,desc:copiedContent?.desc??row?.desc??'',materialUrl:epSafeLink(dialog.querySelector('#epTaskMaterial').value.trim()),activityUrl:epSafeLink(dialog.querySelector('#epTaskActivity').value.trim())};
       if(epRows().some(item=>(duplicate||item.key!==key)&&epFingerprint(item)===epFingerprint(data)))throw Error('Esta tarefa já existe nesta data.');
       if(row&&!duplicate&&JSON.stringify(state.eadModules[key])!==before)throw Error('O registro foi alterado. Reabra o formulário.');
       if(epMutation('cadastro ou alteração do planejamento EAD',()=>{
         epEnsureDiscipline(disc);const target=row&&!duplicate&&row.date===targetDate?key:epRecordKey(targetDate);
-        const payload={...(row?state.eadModules[key]:{}),...epData(data)};
-        if(row&&data.type===row.type){payload.tipos=getEadTipos(row);payload.tipo=row.tipo||payload.tipo;}
+        const payload={...(row?state.eadModules[key]:{}),...(copiedContent||{}),...epData(data)};
+        const originalTypes=copiedTypes||row;
+        if(originalTypes&&data.type===epLegacyType(originalTypes)){payload.tipos=getEadTipos(originalTypes);payload.tipo=originalTypes.tipo||payload.tipo;}
         state.eadModules[target]=payload;if(row&&!duplicate&&target!==key)delete state.eadModules[key];
       })){dialog.close();}
     }catch(error){dialog.querySelector('#epTaskError').textContent=error.message;}
@@ -20509,11 +20552,11 @@ function epMonthDates(month){
 function epMonthHtml(month,rows){return '<section class="ep-month"><h3>'+epDay(month+'-01').toLocaleDateString('pt-BR',{month:'long',year:'numeric'})+'</h3><div class="ep-weekday-labels"><span>Seg</span><span>Ter</span><span>Qua</span><span>Qui</span><span>Sex</span></div><div class="ep-month-grid">'+epMonthDates(month).map(date=>epCalendarCell(date,month,rows)).join('')+'</div></section>';}
 function epWeekHtml(dates,rows){
   return '<div class="ep-card-week">'+dates.map(date=>{
-    const info=epDayInfo(date),items=rows.filter(row=>row.date===date);
-    return '<section class="ep-card-day"><div class="ep-card-day-head'+(date===localDateKey()?' ep-card-day-today':'')+'"><strong>'+epDay(date).toLocaleDateString('pt-BR',{weekday:'long'})+'</strong><span>'+fmtDate(epDay(date))+'</span></div>'+
+    const info=epDayInfo(date),groups=epActivityGroups(rows.filter(row=>row.date===date)).filter(group=>(!epDiscFilter||group.disc===epDiscFilter)&&(!epStatusFilter||group.status===epStatusFilter));
+    return '<section class="ep-card-day" data-ep-drop-date="'+date+'"><div class="ep-card-day-head'+(date===localDateKey()?' ep-card-day-today':'')+'"><strong>'+epDay(date).toLocaleDateString('pt-BR',{weekday:'long'}).replace('-feira','')+'</strong><span>'+fmtDate(epDay(date))+' · '+groups.length+'</span></div>'+
       (info?'<p class="ep-card-day-warning">'+epEscape(info.type==='X'?'Sem aula · '+info.label:'Presencial, sem EAD')+'</p>':'')+
-      items.map(row=>'<button class="ep-task-tile ep-week-task ep-status-'+row.status+'" data-ep-key="'+row.key+'" style="border-left-color:'+epColor(row.disc)+'" title="'+epEscape(row.disc+' · Aula '+row.lesson+' · '+EP_STATUS[row.status])+'"><span class="ep-week-lesson">Aula '+epEscape(row.lesson||'—')+'</span><strong class="ep-week-disc">'+epEscape(row.disc)+'</strong><span class="ep-week-task-footer"><span>'+epEscape(EP_TYPES[row.type])+'</span><small>'+EP_STATUS[row.status]+'</small></span></button>').join('')+
-      (!info&&!isProfessorMode()?'<button class="ep-week-add" data-ep-add-date="'+date+'">+ '+(items.length?'Adicionar tarefa':'Nova tarefa')+'</button>':'')+'</section>';
+      groups.map(group=>'<button class="ep-task-tile ep-week-task ep-board-card ep-status-'+group.status+'" data-ep-group="'+encodeURIComponent(JSON.stringify(group.rows.map(row=>row.key)))+'" draggable="'+!isProfessorMode()+'" title="'+epEscape(group.disc+' · Aula '+group.lesson+' · '+group.statusLabel)+'"><span class="ep-board-tag" style="color:'+epColor(group.disc)+';background:'+epColor(group.disc)+'15">'+epEscape(plannerDisciplineStyle(group.disc).code)+'</span><strong class="ep-board-title">'+epEscape(group.title)+'</strong><span class="ep-board-discipline">'+epEscape(group.disc)+'</span><span class="ep-week-task-footer"><span>Aula '+epEscape(group.lesson||'—')+'</span><small>'+epEscape(group.statusLabel)+'</small></span>'+(group.rows.length>1?'<span class="ep-board-modules">'+group.rows.length+' módulos · uma atividade do dia</span>':'')+'</button>').join('')+
+      (!info&&!isProfessorMode()?'<button class="ep-week-add" data-ep-add-date="'+date+'">+ Adicionar atividade</button>':'')+'</section>';
   }).join('')+'</div>';
 }
 function epMonths(start,end){const result=[];let current=start.slice(0,7);while(current<=end.slice(0,7)){result.push(current);const date=epDay(current+'-01');date.setMonth(date.getMonth()+1);current=localDateKey(date).slice(0,7);if(result.length>120)break;}return result;}
@@ -20526,19 +20569,20 @@ function epRender(){
   parent.classList.toggle('ep-modern',!epLegacy);root.hidden=epLegacy;
   if(epLegacy){let back=document.getElementById('epReturnModern');if(!back){back=document.createElement('button');back.id='epReturnModern';back.className='btn btn-outline';back.textContent='Voltar ao planejamento EAD';back.onclick=()=>{epLegacy=false;epRender();};parent.prepend(back);}back.hidden=false;return;}
   document.getElementById('epReturnModern')?.setAttribute('hidden','');
-  const all=epRows(),rows=all.filter(epMatches),active=all.filter(row=>row.status!=='cancelado'),done=active.filter(row=>row.status==='concluido'),lessons=new Set(active.map(row=>epNormalize(row.disc)+'|'+row.lesson)),completedLessons=[...lessons].filter(key=>active.filter(row=>epNormalize(row.disc)+'|'+row.lesson===key).every(row=>row.status==='concluido')).length;
+  const all=epRows(),rows=all.filter(epMatches),active=epActivityGroups(all).filter(row=>row.status!=='cancelado'),done=active.filter(row=>row.status==='concluido'),lessons=new Set(active.map(row=>epNormalize(row.disc)+'|'+row.lesson)),completedLessons=[...lessons].filter(key=>active.filter(row=>epNormalize(row.disc)+'|'+row.lesson===key).every(row=>row.status==='concluido')).length;
   const period=epPeriod(),percent=active.length?Math.round(done.length/active.length*100):0,dates=epMode==='semanal'?Array.from({length:5},(_,i)=>epShift(epMonday(epAnchor),i)):[];
   root.innerHTML='<div class="ep-heading"><h2>Planejamento EAD</h2><span>'+epEscape(getActiveClass()?.nome||getActiveClassId())+'</span><div class="ep-actions"><button data-ep-action="legacy">Visão anterior</button><button data-ep-action="settings">Disciplinas e período</button><button data-ep-action="communicate">Gerar comunicado semanal</button><button data-ep-action="exports">Imprimir / exportar</button><button data-ep-action="import">Importar</button><button data-ep-action="sequence">Cadastro em sequência</button><button data-ep-action="new" class="ep-primary">+ Tarefa</button></div></div>'+ 
-    '<div class="ep-indicators"><span><b>'+lessons.size+'</b> aulas planejadas</span><span><b>'+completedLessons+'</b> aulas concluídas</span><span><b>'+(lessons.size-completedLessons)+'</b> aulas pendentes</span><span><b>'+done.length+'/'+active.length+'</b> tarefas concluídas</span><span><b>'+percent+'%</b> concluído</span><details><summary>Progresso por disciplina</summary>'+epDiscNames().map(disc=>{const items=active.filter(row=>row.disc===disc),count=items.filter(row=>row.status==='concluido').length;return items.length?'<p>'+epEscape(disc)+': '+count+'/'+items.length+' tarefas · '+Math.round(count/items.length*100)+'%</p>':'';}).join('')+'</details></div>'+ 
+    '<div class="ep-indicators"><span><b>'+lessons.size+'</b> aulas planejadas</span><span><b>'+completedLessons+'</b> aulas concluídas</span><span><b>'+(lessons.size-completedLessons)+'</b> aulas pendentes</span><span><b>'+done.length+'/'+active.length+'</b> atividades concluídas</span><span><b>'+percent+'%</b> concluído</span><details><summary>Progresso por disciplina</summary>'+epDiscNames().map(disc=>{const items=active.filter(row=>row.disc===disc),count=items.filter(row=>row.status==='concluido').length;return items.length?'<p>'+epEscape(disc)+': '+count+'/'+items.length+' atividades · '+Math.round(count/items.length*100)+'%</p>':'';}).join('')+'</details></div>'+ 
     '<div class="ep-toolbar"><div class="ep-view-tabs">'+['semanal','mensal','completo','lista'].map((mode,i)=>'<button data-ep-mode="'+mode+'" aria-pressed="'+(mode===epMode)+'">'+['Semanal','Mensal','Turma completa','Lista'][i]+'</button>').join('')+'</div><button data-ep-action="prev" aria-label="Período anterior">‹</button><input type="date" id="epAnchor" aria-label="Data de referência" value="'+epAnchor+'"><button data-ep-action="next" aria-label="Próximo período">›</button><button data-ep-action="today">Hoje</button><select id="epDiscFilter" aria-label="Filtrar disciplina"><option value="">Todas as disciplinas</option>'+epDiscOptions(epDiscFilter)+'</select><select id="epStatusFilter" aria-label="Filtrar status"><option value="">Todos os status</option>'+epOptions(EP_STATUS,epStatusFilter)+'</select><button data-ep-action="day">Calendário da turma</button></div>'+ 
     '<p class="ep-range-note">Período: '+formatDateKeyPtBr(period.start)+' a '+formatDateKeyPtBr(period.end)+' · último dia EAD: '+formatDateKeyPtBr(period.last)+'. Dias vazios ainda não foram planejados.</p><div id="epCalendarContent">'+
-    (epMode==='mensal'?epMonthHtml(epMonth(epAnchor),rows):epMode==='semanal'?epWeekHtml(dates,rows):epMode==='completo'?'<div class="ep-full-months">'+epMonths(period.start,period.end).map(month=>epMonthHtml(month,rows)).join('')+'</div>':epListHtml(rows))+'</div>'+epLegendHtml(rows)+
-    '<div class="ep-upcoming"><strong>Próximas atividades</strong> '+(active.filter(row=>row.date>=localDateKey()&&row.status!=='concluido').slice(0,5).map(row=>'<button data-ep-key="'+row.key+'">'+formatDateKeyPtBr(row.date)+' · '+epEscape(row.disc)+' · '+row.type+' '+epEscape(row.lesson)+'</button>').join('')||'<span>Nenhuma atividade pendente futura.</span>')+'</div>';
+    (epMode==='mensal'?epMonthHtml(epMonth(epAnchor),rows):epMode==='semanal'?epWeekHtml(dates,all):epMode==='completo'?'<div class="ep-full-months">'+epMonths(period.start,period.end).map(month=>epMonthHtml(month,rows)).join('')+'</div>':epListHtml(rows))+'</div>'+epLegendHtml(rows)+
+    '<div class="ep-upcoming"><strong>Próximas atividades</strong> '+(active.filter(row=>row.date>=localDateKey()&&row.status!=='concluido').slice(0,5).map(row=>'<button data-ep-group="'+encodeURIComponent(JSON.stringify(row.rows.map(item=>item.key)))+'">'+formatDateKeyPtBr(row.date)+' · '+epEscape(row.disc)+' · Aula '+epEscape(row.lesson)+' · '+epEscape(row.title)+'</button>').join('')||'<span>Nenhuma atividade pendente futura.</span>')+'</div>';
   root.querySelector('#epDiscFilter').value=epDiscFilter;root.querySelector('#epStatusFilter').value=epStatusFilter;
   root.querySelector('#epDiscFilter').onchange=event=>{epDiscFilter=event.target.value;epRender();};root.querySelector('#epStatusFilter').onchange=event=>{epStatusFilter=event.target.value;epRender();};root.querySelector('#epAnchor').onchange=event=>{if(epValidDate(event.target.value)){epAnchor=event.target.value;epRender();}};
   root.querySelectorAll('[data-ep-mode]').forEach(button=>button.onclick=()=>{epMode=button.dataset.epMode;epRender();});
   root.querySelectorAll('[data-ep-day]').forEach(button=>button.onclick=()=>epOpenDay(button.dataset.epDay));root.querySelectorAll('[data-ep-key]').forEach(button=>button.onclick=()=>epOpenTask(epRows().find(row=>row.key===button.dataset.epKey)?.date||epAnchor,button.dataset.epKey));
   root.querySelectorAll('[data-ep-add-date]').forEach(button=>button.onclick=()=>epOpenTask(button.dataset.epAddDate));
+  epBindBoard(root);
   if(epMode==='semanal'){
     const panel=document.createElement('section');panel.className='ep-week-message';panel.innerHTML='<div><strong>Comunicado semanal</strong><button type="button">Editar e copiar</button></div><pre></pre>';panel.querySelector('pre').textContent=epBuildMessage(epAnchor);panel.querySelector('button').onclick=epOpenMessage;root.append(panel);
   }
@@ -20745,6 +20789,80 @@ function epPrint(mode){
 function epOpenExport(){
   const dialog=plannerDialog('eadExport','Impressão e exportação','<p>O planejamento completo usa todos os registros da turma e os meses do período configurado. O formato compacto tenta acomodar o conteúdo em A4 paisagem; páginas extras podem ser necessárias quando houver muitas tarefas.</p><div class="ep-dialog-actions"><button id="epPrintMonth" class="btn btn-outline">Imprimir mês</button><button id="epPrintFull" class="btn btn-outline">Imprimir turma completa</button><button id="epPdf" class="btn btn-outline">Exportar PDF</button><button id="epExcel" class="btn btn-outline">Exportar Excel (.xlsx)</button><button id="epCsv" class="btn btn-outline">Exportar CSV</button></div><p>Para PDF, escolha “Salvar como PDF” na janela de impressão. Ative os gráficos de fundo para preservar todas as cores.</p>');
   dialog.querySelector('#epPrintMonth').onclick=()=>epPrint('mensal');dialog.querySelector('#epPrintFull').onclick=()=>epPrint('completo');dialog.querySelector('#epPdf').onclick=()=>epPrint('completo');dialog.querySelector('#epExcel').onclick=()=>epDownloadWorkbook();dialog.querySelector('#epCsv').onclick=epDownloadCsv;
+}
+
+function epActivityGroups(rows){
+  const groups=new Map();
+  for(const row of rows){const key=[row.date,epNormalize(row.disc),row.lesson||row.key].join('|');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row);}
+  return [...groups.values()].map(items=>{
+    const active=items.filter(row=>row.status!=='cancelado'),source=active.length?active:items,types=new Set(source.map(row=>row.type));
+    const read=types.has('LER')||types.has('LER/A')||types.has('R'),summary=types.has('R'),activity=types.has('A')||types.has('LER/A');
+    const title=summary&&activity?'Leitura, resumo e atividade':summary?'Leitura e resumo':read&&activity?'Leitura e atividade':activity?'Atividade avaliativa':'Ler o material';
+    const statuses=new Set(source.map(row=>row.status)),done=active.filter(row=>row.status==='concluido').length;
+    const status=!active.length?'cancelado':statuses.size===1?source[0].status:statuses.has('reprogramado')?'reprogramado':'planejado';
+    const statusLabel=statuses.size===1?EP_STATUS[status]:done?done+'/'+active.length+' concluídos':'Situações diferentes';
+    return {rows:items,date:items[0].date,disc:items[0].disc,lesson:items[0].lesson,title,status,statusLabel};
+  });
+}
+function epGroupSignature(keys){return JSON.stringify(keys.map(key=>[key,state.eadModules[key]]));}
+function epRepositionGroup(keys,date,{duplicate=false,status='',signature=null,classId=getActiveClassId()}={}){
+  if(isProfessorMode())return false;
+  try{
+    if(classId!==getActiveClassId()||keys.some(key=>!state.eadModules[key]))throw Error('Os registros ou a turma mudaram. Abra a atividade novamente.');
+    if(signature&&signature!==epGroupSignature(keys))throw Error('Esta atividade foi alterada. Abra novamente antes de mover.');
+    if(!epValidDate(date)||!epAvailable(date)||date>epPeriod().last)throw Error('Escolha um dia útil disponível até o último dia EAD, sem feriado ou bloqueio.');
+    const rows=epRows().filter(row=>keys.includes(row.key));
+    if(duplicate&&rows.every(row=>row.date===date))throw Error('Escolha outra data para duplicar esta atividade.');
+    const otherRows=epRows().filter(row=>!keys.includes(row.key)),targets=rows.map(row=>({...row,date}));
+    if(targets.some(row=>otherRows.some(other=>epFingerprint(other)===epFingerprint(row))))throw Error('Uma tarefa desta aula já existe no dia escolhido. Nenhum registro foi movido.');
+    const payload=rows.map(row=>({...state.eadModules[row.key],...(EP_STATUS[status]?{planningStatus:status}:{})}));
+    return epMutation(duplicate?'duplicação de atividade EAD agrupada':'movimentação ou status de atividade EAD agrupada',()=>{
+      if(!duplicate&&rows.every(row=>row.date===date)){rows.forEach((row,i)=>state.eadModules[row.key]=payload[i]);return;}
+      if(!duplicate)keys.forEach(key=>delete state.eadModules[key]);
+      payload.forEach(mod=>{state.eadModules[epRecordKey(date)]=mod;});
+    });
+  }catch(error){showToast(error.message,true);return false;}
+}
+function epOpenGroup(keys){
+  const rows=epRows().filter(row=>keys.includes(row.key));if(!rows.length)return;
+  if(rows.length===1)return epOpenTask(rows[0].date,rows[0].key);
+  const group=epActivityGroups(rows)[0],classId=getActiveClassId(),signature=epGroupSignature(keys),sameStatus=new Set(rows.map(row=>row.status)).size===1;
+  const dialog=plannerDialog('eadActivityGroup',group.title+' · Aula '+group.lesson,
+    '<p id="epGroupDiscipline"></p><p>'+rows.length+' módulos vinculados. Um card representa esta atividade do dia.</p><form id="epGroupForm"><div class="ep-fields">'+epDateInput('epGroupDate','Data da atividade',group.date)+'<label>Status da atividade<select id="epGroupStatus"><option value="">Manter situações individuais</option>'+epOptions(EP_STATUS,sameStatus?rows[0].status:'')+'</select></label></div><details><summary>Detalhes dos módulos vinculados</summary><div id="epGroupRecords"></div></details><p id="epGroupError" role="status"></p><div class="ep-dialog-actions"><button type="submit" class="btn btn-primary">Salvar atividade</button><button type="button" class="btn btn-outline" id="epGroupDuplicate">Duplicar nesta data</button><button type="button" class="btn btn-outline" id="epGroupDelete">Excluir atividade</button></div></form>');
+  dialog.querySelector('#epGroupDiscipline').textContent=group.disc;
+  dialog.querySelector('#epGroupStatus').value=sameStatus?rows[0].status:'';
+  for(const row of rows){
+    const button=document.createElement('button');button.type='button';button.className='ep-day-task';button.textContent=EP_TYPES[row.type]+' · '+EP_STATUS[row.status]+(row.obs?' · '+row.obs:'');
+    button.onclick=()=>{dialog.close();epOpenTask(row.date,row.key);};dialog.querySelector('#epGroupRecords').append(button);
+  }
+  function save(duplicate){
+    const date=dialog.querySelector('#epGroupDate').value,status=dialog.querySelector('#epGroupStatus').value;
+    if(epRepositionGroup(keys,date,{duplicate,status,signature,classId}))dialog.close();
+    else dialog.querySelector('#epGroupError').textContent='Não foi possível salvar. Confira a data e o aviso apresentado.';
+  }
+  dialog.querySelector('form').onsubmit=event=>{event.preventDefault();save(false);};dialog.querySelector('#epGroupDuplicate').onclick=()=>save(true);
+  dialog.querySelector('#epGroupDelete').onclick=()=>{
+    if(classId!==getActiveClassId()||signature!==epGroupSignature(keys))return;
+    if(confirm('Excluir esta atividade e seus '+rows.length+' módulos vinculados? Você poderá desfazer.'))if(epMutation('exclusão de atividade EAD agrupada',()=>keys.forEach(key=>delete state.eadModules[key])))dialog.close();
+  };
+  if(isProfessorMode()){dialog.querySelector('.ep-dialog-actions').remove();dialog.querySelectorAll('#epGroupDate,#epGroupStatus').forEach(input=>input.disabled=true);}
+}
+function epBindBoard(root){
+  root.querySelectorAll('[data-ep-group]').forEach(card=>{
+    const keys=JSON.parse(decodeURIComponent(card.dataset.epGroup));card.onclick=()=>epOpenGroup(keys);
+    card.ondragstart=event=>{
+      if(isProfessorMode()){event.preventDefault();return;}
+      event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('application/x-senai-ead-activity',JSON.stringify({keys,signature:epGroupSignature(keys),classId:getActiveClassId()}));card.classList.add('ep-board-dragging');
+    };
+    card.ondragend=()=>{card.classList.remove('ep-board-dragging');root.querySelectorAll('.ep-board-drop-target').forEach(column=>column.classList.remove('ep-board-drop-target'));};
+  });
+  root.querySelectorAll('[data-ep-drop-date]').forEach(column=>{
+    column.ondragover=event=>{if([...event.dataTransfer.types].includes('application/x-senai-ead-activity')){event.preventDefault();event.dataTransfer.dropEffect='move';column.classList.add('ep-board-drop-target');}};
+    column.ondragleave=event=>{if(!column.contains(event.relatedTarget))column.classList.remove('ep-board-drop-target');};
+    column.ondrop=event=>{
+      event.preventDefault();column.classList.remove('ep-board-drop-target');try{const payload=JSON.parse(event.dataTransfer.getData('application/x-senai-ead-activity'));if(payload.keys?.length)epRepositionGroup(payload.keys,column.dataset.epDropDate,payload);}catch(_){showToast('Não foi possível mover esta atividade.',true);}
+    };
+  });
 }
 
 if(state.view==='ead')epRender();
