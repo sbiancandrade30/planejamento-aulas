@@ -19955,11 +19955,12 @@ function quizSubmissionTime(value){
   return Date.UTC(Number(match[1]),Number(match[2])-1,Number(match[3]),hour,Number(match[5]),Number(match[6]))-zone*60000;
 }
 function quizReadFormsCsv(text){
-  const rows=quizParseCsv(text),headers=rows.shift()||[],normalized=headers.map(quizNormalize);
-  const nameIndex=normalized.findIndex(value=>['NOME COMPLETO','NOME','FULL NAME'].includes(value));
-  const scoreIndex=normalized.findIndex(value=>['PONTUACAO TOTAL','SCORE','TOTAL SCORE'].includes(value));
+  const rows=quizParseCsv(text),headers=rows.shift()||[],normalized=headers.map(value=>quizNormalize(value).replace(/[\s:*?]+$/g,''));
+  const nameAliases=['NOME COMPLETO','NOME','FULL NAME','NOME DO ALUNO','NOME COMPLETO DO ALUNO','SEU NOME','SEU NOME COMPLETO','ESCREVA SEU NOME','ESCREVA SEU NOME COMPLETO','DIGITE SEU NOME','DIGITE SEU NOME COMPLETO','INFORME SEU NOME','INFORME SEU NOME COMPLETO'];
+  const nameIndex=normalized.findIndex(value=>nameAliases.includes(value));
+  const scoreIndex=normalized.findIndex(value=>['PONTUACAO TOTAL','PONTUACAO','SCORE','TOTAL SCORE'].includes(value));
   const timeIndex=normalized.findIndex(value=>['CARIMBO DE DATA/HORA','TIMESTAMP'].includes(value));
-  if(nameIndex<0||scoreIndex<0)throw new Error('Este CSV não tem as colunas Nome Completo e Pontuação total. Use a exportação das respostas do questionário Google Forms.');
+  if(nameIndex<0||scoreIndex<0)throw new Error('Não reconheci a coluna '+(nameIndex<0?'do nome do aluno':'da pontuação')+'. Use a exportação das respostas do Google Forms. Cabeçalhos encontrados: '+headers.slice(0,6).join(' · '));
   const scoreColumns=headers.map((header,i)=>/\[(Pontuação|Score)\]\s*$/i.test(header)?i:-1).filter(i=>i>=0);
   return rows.map((row,index)=>{
     const fraction=quizFraction(row[scoreIndex]);
