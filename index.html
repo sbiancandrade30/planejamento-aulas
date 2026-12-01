@@ -5452,6 +5452,32 @@
   </div>
 </div>
 
+<script>
+// Lossless, versioned local encoding. Exports and cloud payloads remain ordinary JSON.
+(function(){
+ const prefix='SENAI-LZ16:v1:',nativeGet=Storage.prototype.getItem,nativeSet=Storage.prototype.setItem;
+ function checksum(bytes){let a=1,b=0;for(let i=0;i<bytes.length;i++){a=(a+bytes[i])%65521;b=(b+a)%65521;}return ((b<<16)|a)>>>0;}
+ function encode(text){const bytes=new TextEncoder().encode(text),codes=[];let dictionary=new Map(),next=257,word='';
+  for(const byte of bytes){const char=String.fromCharCode(byte),joined=word+char;if(word===''||dictionary.has(joined)){word=joined;continue;}codes.push(word.length===1?word.charCodeAt(0):dictionary.get(word));if(next<65535)dictionary.set(joined,next++);else{codes.push(256);dictionary=new Map();next=257;}word=char;}
+  if(word)codes.push(word.length===1?word.charCodeAt(0):dictionary.get(word));const packed=new Uint8Array(codes.length*2);codes.forEach((code,i)=>{packed[i*2]=code>>8;packed[i*2+1]=code&255;});let binary='';for(let i=0;i<packed.length;i+=16384)binary+=String.fromCharCode(...packed.subarray(i,i+16384));return prefix+bytes.length+':'+checksum(bytes)+':'+btoa(binary);
+ }
+ function decode(value){if(typeof value!=='string'||!value.startsWith(prefix))return value;const match=value.slice(prefix.length).match(/^(\d+):(\d+):([A-Za-z0-9+/=]*)$/);if(!match)throw Error('Cópia local compactada inválida. Preserve os dados e use seu backup.');const binary=atob(match[3]);if(binary.length%2)throw Error('Cópia local incompleta.');const parts=[];let dictionary=[],next=257,previous='';
+  for(let i=0;i<binary.length;i+=2){const code=(binary.charCodeAt(i)<<8)|binary.charCodeAt(i+1);if(code===256){dictionary=[];next=257;previous='';continue;}let word=code<256?String.fromCharCode(code):dictionary[code];if(word===undefined&&code===next&&previous)word=previous+previous[0];if(word===undefined)throw Error('Não foi possível ler a cópia local compactada.');parts.push(word);if(previous&&next<65535)dictionary[next++]=previous+word[0];previous=word;}
+  const raw=parts.join('');if(raw.length!==Number(match[1]))throw Error('Tamanho da cópia local inválido.');const bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);if(checksum(bytes)!==Number(match[2]))throw Error('A verificação da cópia local falhou.');return new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+ }
+ function eligible(key){return key==='planejamento_oficial_preenchido_v7_suspensao_falta_calendario_fix'||key.startsWith('oficial_app_pending_cloud_save')||key==='planner_undo_v1'||key.startsWith('oficial_app_before_')||key.startsWith('planejamento_oficial_preenchido_v7_suspensao_falta_calendario_fix_professor_');}
+ Storage.prototype.getItem=function(key){key=String(key);const value=nativeGet.call(this,key);return eligible(key)?decode(value):value;};
+ Storage.prototype.setItem=function(key,value){key=String(key);value=String(value);let stored=value;if(eligible(key)&&value.length>12000){const compressed=encode(value);if(compressed.length<value.length)stored=compressed;}try{return nativeSet.call(this,key,stored);}catch(error){
+  if(error.name!=='QuotaExceededError'&&error.name!=='NS_ERROR_DOM_QUOTA_REACHED')throw error;
+  // Re-encode only Planner records. Never remove records or other applications' data.
+  for(let i=0;i<this.length;i++){const other=this.key(i);if(other===key||!eligible(other))continue;const raw=nativeGet.call(this,other);if(!raw||raw.startsWith(prefix)||raw.length<=12000)continue;try{const compressed=encode(raw);if(compressed.length<raw.length)nativeSet.call(this,other,compressed);}catch(_){} }
+  return nativeSet.call(this,key,stored);
+ }};
+ window.plannerStorageCodec={encode,decode,rawSize:key=>(nativeGet.call(localStorage,key)||'').length};
+})();
+
+
+</script>
 <script src="artvac-report.js"></script>
 <script src="artvac-planner.js"></script>
 <script>
