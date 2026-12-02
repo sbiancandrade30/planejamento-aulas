@@ -5477,6 +5477,24 @@
 })();
 
 
+// IndexedDB fallback for large local copies. Read before the Planner starts.
+(function(){
+ const baseGet=Storage.prototype.getItem,baseSet=Storage.prototype.setItem,baseRemove=Storage.prototype.removeItem;
+ const keyBase='planejamento_oficial_preenchido_v7_suspensao_falta_calendario_fix',pendingKey='oficial_app_pending_cloud_save_v1';
+ const eligible=key=>key===keyBase||key.startsWith(keyBase+'_professor_')||key===pendingKey;
+ const memory=new Map(),failures=new Map();let db=null,queue=Promise.resolve(),pending=0;
+ const timestamp=value=>{try{return Date.parse(JSON.parse(value)?._syncMeta?.updatedAt||'')||0;}catch(_){return 0;}};
+ function transaction(key,value){return new Promise((resolve,reject)=>{let tx;try{tx=db.transaction('records','readwrite');const store=tx.objectStore('records');if(value===null)store.delete(key);else store.put({key,value,savedAt:Date.now()});}catch(e){reject(e);return;}tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error||new Error('Não foi possível gravar a cópia local ampliada.'));});}
+ function enqueue(key,value){pending++;queue=queue.catch(()=>{}).then(()=>transaction(key,value)).then(()=>{failures.delete(key);},error=>{failures.set(key,error);throw error;}).finally(()=>{pending--;});queue.catch(()=>{});return queue;}
+ const api=window.plannerLargeStorage={get pending(){return pending;},get available(){return !!db;},get error(){return failures.values().next().value||null;},flush:()=>queue.then(()=>{if(failures.size)throw failures.values().next().value;}),ready:null};
+ Storage.prototype.getItem=function(key){key=String(key);if(this===localStorage&&memory.has(key))return memory.get(key);return baseGet.call(this,key);};
+ Storage.prototype.setItem=function(key,value){key=String(key);value=String(value);if(this!==localStorage||!eligible(key))return baseSet.call(this,key,value);try{const r=baseSet.call(this,key,value);if(memory.has(key)){memory.delete(key);if(db)enqueue(key,null);}return r;}catch(error){if(!db||!['QuotaExceededError','NS_ERROR_DOM_QUOTA_REACHED'].includes(error.name))throw error;memory.set(key,value);enqueue(key,value);}};
+ Storage.prototype.removeItem=function(key){key=String(key);const result=baseRemove.call(this,key);if(this===localStorage&&eligible(key)){memory.delete(key);if(db)enqueue(key,null);}return result;};
+ api.ready=new Promise((resolve,reject)=>{let settled=false;const finish=error=>{if(settled)return;settled=true;clearTimeout(timer);error?reject(error):resolve();};const timer=setTimeout(()=>finish(new Error('O armazenamento local demorou para responder.')),15000);let request;try{request=indexedDB.open('senai_planner_large_local_v1',1);}catch(error){finish(error);return;}request.onupgradeneeded=()=>request.result.createObjectStore('records',{keyPath:'key'});request.onerror=()=>finish(request.error||new Error('Não foi possível abrir o armazenamento local.'));request.onsuccess=()=>{db=request.result;db.onversionchange=()=>{db.close();db=null;};if(settled)return;const tx=db.transaction('records','readonly'),read=tx.objectStore('records').getAll();read.onsuccess=()=>{if(settled)return;for(const record of read.result){if(!eligible(record.key)||typeof record.value!=='string')continue;const local=baseGet.call(localStorage,record.key);if(local===null||timestamp(record.value)>=timestamp(local))memory.set(record.key,record.value);}finish();};read.onerror=()=>finish(read.error||new Error('Não foi possível ler o armazenamento local.'));};});
+ window.addEventListener('beforeunload',event=>{if(pending){event.preventDefault();event.returnValue='';}});
+})();
+
+
 </script>
 <script src="artvac-report.js"></script>
 <script src="artvac-planner.js"></script>
@@ -5658,7 +5676,7 @@
 
 
 </script>
-<script>
+<script type="application/x-planner-startup">
 // --- LOGIN ------------------------------------------------
 const DEFAULT_PASSWORD = 'senai2026';
 const SENAI_PLANNER_VERSION = 'Etapa 26.2 — Disciplinas compactas';
@@ -19127,7 +19145,7 @@ dialog[id^=ead] [role=status]{color:#9a3412;font-size:11px}
 #npAtivSel{display:block;flex:0 1 245px!important;min-width:180px!important}#npAtivSel[style*="display: none"]{display:none}#npActivityEntryConfig{display:grid;gap:10px;background:#f2f6fd;border:1px solid #dce6f5;padding:12px;border-radius:10px;margin-bottom:12px}#npActivityEntryConfig label{display:grid;gap:6px;font-size:12px}#npActivityEntryConfig small{font-size:11px;line-height:1.5;color:#74849a}#npActivityEntryConfig [hidden]{display:none!important}#npActivityPoints{max-width:120px}#npConfigOverlay .modal-body>div[hidden]{display:none!important}
 
 
-</style><script>
+</style><script type="application/x-planner-startup">
 // Acesso às opções de sincronização pelo indicador do cabeçalho.
 function instalarComparacaoPlanner() {
   const chip = document.getElementById('syncStatus');
@@ -21192,7 +21210,19 @@ saveNpConfig=function(){if(isProfessorMode())return;const disc=document.getEleme
 };
 if(state.view==='notaspres')refreshNpAssessmentPicker();
 
+function plannerLargeStorageFailure(error){setSyncStatus('localerror','Não foi possível concluir o salvamento. Preserve esta janela e baixe uma cópia.');const dialog=plannerDialog('plannerLocalSaveRecovery','Salvamento não concluído','<p>O navegador não conseguiu concluir a gravação. Suas informações continuam nesta janela. Baixe uma cópia antes de fechar.</p><button type="button" class="btn btn-primary" id="plannerDownloadUnsaved">Baixar cópia dos dados</button>');dialog.querySelector('#plannerDownloadUnsaved').onclick=()=>{captureCurrentClassData();const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='planner_copia_recuperacao_'+localDateKey()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);};}
+const largeLocalSaveData=saveData;
+saveData=function(...args){const result=largeLocalSaveData(...args);if(result&&plannerLargeStorage.pending){plannerLargeStorage.flush().then(()=>{if(!plannerLargeStorage.pending)setSyncStatus('pending','Salvo neste computador, no armazenamento ampliado.');},plannerLargeStorageFailure);}return result;};
+const largeLocalToast=showToast;
+showToast=function(message,isError=false,...rest){if(!isError&&plannerLargeStorage.pending&&/salv|anex|confirm|importad|aplicad/i.test(message)){plannerLargeStorage.flush().then(()=>largeLocalToast(message,isError,...rest),()=>{});return;}return largeLocalToast(message,isError,...rest);};
+const largeLocalPush=_pushToSheets;
+_pushToSheets=async function(...args){try{await plannerLargeStorage.flush();return await largeLocalPush(...args);}catch(error){plannerLargeStorageFailure(error);return false;}};
+const largeAttachFreqDoc=attachFreqDoc;
+attachFreqDoc=async function(...args){showToast('Preparando a foto ou documento…');await largeAttachFreqDoc(...args);try{await plannerLargeStorage.flush();}catch(error){plannerLargeStorageFailure(error);}};
+
 if(state.view==='ead')epRender();
 </script>
-</body>
+<div id="plannerStorageStarting" style="position:fixed;inset:0;z-index:99999;background:#f6f8fc;display:grid;place-content:center;text-align:center;font:14px system-ui;color:#355580">Abrindo seus dados locais…</div><script>
+(async function(){const cover=document.getElementById('plannerStorageStarting');try{await plannerLargeStorage.ready;for(const node of document.querySelectorAll('script[type="application/x-planner-startup"]')){const script=document.createElement('script');script.textContent=node.textContent;document.body.append(script);script.remove();}cover.remove();}catch(error){cover.textContent='Não foi possível abrir seus dados locais. Mantenha os dados do navegador e tente recarregar esta página.';}})();
+</script></body>
 </html>
