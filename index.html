@@ -19735,13 +19735,18 @@ document.addEventListener('keydown',event=>{
 });
 // Deixe as ações de uso eventual no menu, preservando seus controles e permissões.
 const plannerMoreMenu=document.getElementById('toolbarMenu');
-for(const id of ['weeklyRoutineBtn','planningToolsBtn','presencialSelectBtn','chatImportBtn','btnPreviewProfessor','btnGerarProfessor','btnCarregarNuvem']){
+for(const id of ['presencialSelectBtn','chatImportBtn','btnPreviewProfessor','btnGerarProfessor','btnCarregarNuvem']){
   const button=document.getElementById(id);if(!button)continue;
   button.classList.add('toolbar-menu-item');plannerMoreMenu.append(button);
   button.addEventListener('click',()=>closeToolbarMenu());
 }
 const plannerPrintButton=document.querySelector('#workspaceToolbar [onclick="openPlanningPrintDialog()"]');
-if(plannerPrintButton){plannerPrintButton.classList.add('toolbar-menu-item');plannerMoreMenu.append(plannerPrintButton);plannerPrintButton.addEventListener('click',()=>closeToolbarMenu());}
+if(plannerPrintButton){plannerPrintButton.textContent='⎙ Imprimir';plannerPrintButton.title='Imprimir planejamento';plannerPrintButton.hidden=!['presencial','ead'].includes(state.view);}
+document.getElementById('planningToolsBtn').textContent='⚙ Organizar';
+document.getElementById('planningToolsBtn').title='Organizar planejamento';
+document.getElementById('weeklyRoutineBtn').textContent='↻ Rotina semanal';
+const plannerVisibleToolsView=setView;
+setView=function(...args){const result=plannerVisibleToolsView(...args);if(plannerPrintButton)plannerPrintButton.hidden=!['presencial','ead'].includes(state.view);return result;};
 
 function plannerCompactModuleForm(){
   const body=document.querySelector('#modalOverlay .modal-body');
