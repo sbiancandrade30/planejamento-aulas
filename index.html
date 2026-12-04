@@ -19156,6 +19156,7 @@ dialog[id^=ead] [role=status]{color:#9a3412;font-size:11px}
 #workflowLaunch{font-size:11px!important;padding:5px 9px!important;min-height:29px}#workflowLaunch[hidden]{display:none!important}#workflowReview,#workflowImport,#workflowAbsence,#workflowAssessment,#workflowGroups,#wfHomeSettings{margin:auto;width:min(860px,calc(100vw - 24px));max-height:90dvh;overflow:auto}#workflowReview>p,#workflowImport>p,#workflowAbsence>p,#workflowGroups>p{font-size:12px;line-height:1.5;color:#71839c}.wf-fields{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:10px 0}.wf-fields>label{flex:1 1 160px}.wf-fields label,#workflowAssessment>label,#workflowGroups>label,.wf-mapping>label{display:grid;gap:5px;font-size:12px}.wf-fields input,.wf-fields select,#workflowAssessment select,#workflowGroups select,#workflowGroups>label input,.wf-mapping select,.wf-mapping input{font:inherit;font-size:12px;background:white;border:1px solid #d9e3ef;border-radius:7px;padding:8px;min-width:0;box-sizing:border-box;max-width:100%}.wf-fields button,.wf-shortcuts button,.wf-mapping button,#wgSave,#wgDelete,#wiRead,#wfHomeSave{font:inherit;font-size:12px;border:1px solid #d4e0f1;border-radius:7px;background:white;color:#3f679d;padding:8px 10px;cursor:pointer}.wf-shortcuts{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.wf-suggestion{display:flex;gap:9px;align-items:center;padding:10px 0;border-bottom:1px solid #e7edf5;font-size:12px}.wf-suggestion>span{flex:1;min-width:0}.wf-suggestion strong{display:block;font-size:12px}.wf-suggestion small{display:block;font-size:10px;color:#7d8da3;margin-top:4px}.wf-suggestion input[type=date]{border:1px solid #dce4ef;border-radius:6px;padding:5px;max-width:140px;font:inherit;font-size:11px}#wfRows,#wiRows,#wxRows,#wgStudents{max-height:42vh;overflow:auto;margin-bottom:12px}#wgStudents>label,#wfHomeOptions>label{display:flex;gap:8px;padding:7px;font-size:12px}#workflowAssessment [hidden]{display:none!important}.wf-pending-grade{background:#f2f5fb!important;color:#7c8ea8!important;font-size:11px!important;font-weight:500!important}.wf-mapping{background:#f3f7fd;border:1px solid #dce6f5;border-radius:9px;padding:12px;margin:10px 0}.wf-mapping p{font-size:11px;color:#71849f;line-height:1.5}.ev-aula{background:#eaf1ff;color:#4a79b8}.ev-tarefa{background:#f1eafa;color:#8b6bb8}.ev-prazo{background:#fff0df;color:#b68540}@media(max-width:600px){.wf-suggestion{flex-wrap:wrap}.wf-suggestion input[type=date]{margin-left:22px}.wf-shortcuts button{font-size:11px}.wf-fields{gap:6px}}
 #groupGradeDialog [hidden]{display:none!important}#wbDiscs{display:grid;grid-template-columns:1fr 1fr;gap:6px;max-height:35vh;overflow:auto;font-size:12px;margin:10px 0}#wbDiscs label{display:flex;align-items:center;gap:6px}#workflowModelBatch{margin:auto;width:min(760px,calc(100vw - 24px));max-height:90dvh;overflow:auto}#workflowModelBatch>label{display:grid;gap:6px}
 .wf-task-source{font:inherit;font-size:9px;border:0;background:#edf3fd;color:#507bb8;border-radius:4px;padding:2px 5px;cursor:pointer}
+.task-quick-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:7px 0 0 36px}.task-quick-actions button,.task-quick-actions label{font:inherit;font-size:10px;color:#5273a3;background:#f5f8fd;border:1px solid #e1e8f2;border-radius:5px;padding:4px 7px}.task-quick-actions button{cursor:pointer}.task-quick-actions label{display:flex;align-items:center;gap:5px}.task-quick-actions input{font:inherit;color:inherit;border:0;background:transparent;width:105px;min-width:0}
 
 </style><script type="application/x-planner-startup">
 // Acesso às opções de sincronização pelo indicador do cabeçalho.
@@ -21395,6 +21396,38 @@ function wfGradeSummaryDisplay(kind){const root=document.getElementById(kind==='
 const wfPresSummary=renderNpResumo;renderNpResumo=function(...args){const r=wfPresSummary(...args);wfGradeSummaryDisplay('pres');return r;};
 const wfEadSummary=renderNeadResumo;renderNeadResumo=function(...args){const r=wfEadSummary(...args);wfGradeSummaryDisplay('ead');return r;};
 const wfGradeKpis=renderNpNotas;renderNpNotas=function(...args){const r=wfGradeKpis(...args),disc=document.getElementById('npDisc').value,approved=ALUNOS.filter(name=>wfGradeResult('pres',disc,name).tone==='good').length;document.querySelectorAll('#npNotasView .notes-kpi').forEach(kpi=>{const label=kpi.querySelector('.notes-kpi-label')?.textContent,value=kpi.querySelector('.notes-kpi-value');if(value&&label==='Aprovados')value.textContent=String(approved);if(value&&label==='Acompanhar')value.textContent=String(ALUNOS.length-approved);});return r;};
+
+function taskQuickDuplicate(id){
+ const task=ensureTasks().find(t=>t.id===id);if(!task||isProfessorMode())return;
+ openTaskModal(id);editingTaskId=null;
+ document.getElementById('taskModalTitle').textContent='Duplicar tarefa';
+ document.getElementById('taskRepeatEditNotice').style.display='none';
+ showToast('Ajuste a disciplina ou a data e salve a nova tarefa.');
+}
+function taskQuickDate(id,date){
+ const task=ensureTasks().find(t=>t.id===id);if(!task||task.concluida||isProfessorMode()||isRecurringTemplate(task))return;
+ if(date&&!epValidDate(date))return;
+ if(task.data===date)return;
+ if(commitProductivity('alteração da data da tarefa',()=>{task.data=date;task.atualizadoEm=new Date().toISOString();})){
+  renderTasks();scheduleTaskNotifications();showToast(date?'Tarefa marcada para '+formatDateKeyPtBr(date)+'.':'Tarefa sem data.');
+ }
+}
+const taskActionsRender=renderTasks;
+renderTasks=function(...args){
+ const result=taskActionsRender(...args);if(isProfessorMode())return result;
+ document.querySelectorAll('#taskList .task-card').forEach(card=>{
+  const id=card.querySelector('.task-actions button')?.getAttribute('onclick')?.match(/openTaskModal\('([^']+)'\)/)?.[1];
+  const task=ensureTasks().find(t=>t.id===id);if(!task)return;
+  const box=document.createElement('div');box.className='task-quick-actions';
+  const add=(label,title,action)=>{const button=document.createElement('button');button.type='button';button.textContent=label;button.title=title;button.onclick=e=>{e.stopPropagation();action();};box.append(button);};
+  if(!task.concluida&&!isRecurringTemplate(task)){
+   add('Hoje','Mover tarefa para hoje',()=>taskQuickDate(id,localDateKey()));
+   add('Amanhã','Mover tarefa para amanhã',()=>taskQuickDate(id,epShift(localDateKey(),1)));
+   const label=document.createElement('label');label.textContent='Data';const input=document.createElement('input');input.type='date';input.value=task.data||'';input.setAttribute('aria-label','Data da tarefa '+task.titulo);input.onchange=()=>taskQuickDate(id,input.value);label.append(input);box.append(label);
+  }
+  add('Duplicar','Reaproveitar esta tarefa e revisar antes de salvar',()=>taskQuickDuplicate(id));card.append(box);
+ });return result;
+};
 
 if(state.view==='ead')epRender();
 </script>
