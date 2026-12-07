@@ -19198,6 +19198,36 @@ dialog[id^=ead] [role=status]{color:#9a3412;font-size:11px}
 .grade-focus-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0}.grade-focus-tools input{font:inherit;font-size:12px;padding:7px 10px;border:1px solid #dce4ef;border-radius:7px;min-width:0;width:210px;max-width:100%;box-sizing:border-box;background:white;color:#294563}.grade-focus-tools button{font:inherit;font-size:11px;border:1px solid #dce4ef;border-radius:7px;padding:7px 10px;background:white;color:#617994;cursor:pointer}.grade-focus-tools button[aria-pressed=true]{background:#edf3ff;border-color:#bbd0f6;color:#245ab2}.grade-focus-tools button[data-mode=low][aria-pressed=true]{background:#fff4e7;border-color:#edcc9b;color:#946025}.nead-table td.grade-focus-low{background:#fff8ef!important}.nead-table td.grade-focus-low input.nead-nota-input{border-color:#e4c591!important}.grade-focus-empty{font-size:12px;color:#73869f;margin:10px 0}.grade-focus-empty[hidden],.nead-table tbody tr[hidden]{display:none!important}@media(max-width:600px){.grade-focus-tools input{width:100%}}
 .nead-table td.grade-focus-maximum{background:#e4f5e9!important}.nead-table td.grade-focus-maximum input.nead-nota-input{border-color:#a9d7b6!important;background:#f3fbf5!important;color:#247044!important}
 
+/* A quiet weekly board: readable titles, compact metadata and soft columns. */
+#viewPresencial #weekGrid{gap:10px!important;align-items:start}
+#viewPresencial #weekGrid>.day-col{background:#eef1f6;border-radius:10px;padding:7px;box-sizing:border-box;min-width:0}
+#viewPresencial #weekGridFixedHeads{gap:10px!important;margin-bottom:7px}
+#viewPresencial #weekGridFixedHeads .day-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px;border:0!important;border-radius:9px!important;background:transparent!important;padding:6px 7px!important;min-height:36px;box-shadow:none!important;text-align:left}
+#viewPresencial #weekGridFixedHeads .day-name{font-size:12px!important;text-transform:none!important;letter-spacing:0;font-weight:600;color:#48566e;background:#e6edfa;border-radius:7px;padding:6px 10px;line-height:1.2}
+#viewPresencial #weekGridFixedHeads .day-head:nth-child(2) .day-name{background:#e9f2e9}
+#viewPresencial #weekGridFixedHeads .day-head:nth-child(3) .day-name{background:#f8efda}
+#viewPresencial #weekGridFixedHeads .day-head:nth-child(4) .day-name{background:#eee8f7}
+#viewPresencial #weekGridFixedHeads .day-head:nth-child(5) .day-name{background:#f8e8e7}
+#viewPresencial #weekGridFixedHeads .day-date{font-size:11px;line-height:1.3;font-family:inherit;color:#75839a;margin:0 2px!important}
+#viewPresencial #weekGridFixedHeads .planner-day-marker{flex-basis:100%;font-size:11px;margin-top:2px}
+#viewPresencial #weekGrid .mod-card[data-key]{border:1px solid #dce2eb!important;border-left:1px solid #dce2eb!important;border-radius:7px!important;background:#fff!important;padding:9px 10px!important;margin-bottom:7px!important;box-shadow:0 1px 2px #23355006;transition:border-color .15s,box-shadow .15s}
+#viewPresencial #weekGrid .mod-card[data-key]:hover{border-color:#afbfda!important;box-shadow:0 2px 6px #2335500b}
+#viewPresencial #weekGrid .mod-card.module-selected{border-color:#6b94d6!important;outline:2px solid #6290dd;outline-offset:-1px;background:#f1f6ff!important}
+#viewPresencial #weekGrid .mod-card .mod-heading{margin-bottom:5px;align-items:center;gap:5px}
+#viewPresencial #weekGrid .mod-slot-label{gap:5px}
+#viewPresencial #weekGrid .mod-num{font-size:10px!important;color:#8390a5;font-weight:500;line-height:1.3;letter-spacing:0}
+#viewPresencial #weekGrid .mod-slot-time{font-size:10px!important;font-family:inherit;color:#73829b;font-weight:400}
+#viewPresencial #weekGrid .mod-title{font-size:13px!important;line-height:1.4!important;font-weight:550!important;color:#26354b;margin:0 0 8px!important}
+#viewPresencial #weekGrid .mod-footer{margin-top:0;gap:5px}
+#viewPresencial #weekGrid .tags{gap:4px}
+#viewPresencial #weekGrid .tags .tag,#viewPresencial #weekGrid .tags .lesson-type{font-size:10px!important;padding:2px 5px!important;border:0!important;background:#f3f5f9!important;color:#65758b!important;border-radius:4px;line-height:1.4}
+#viewPresencial #weekGrid .planner-discipline-chip{font-size:10px!important;padding:2px 5px!important;border:0!important;border-radius:4px}
+#viewPresencial #weekGrid .planner-card-more{font-size:19px;min-width:23px;height:20px;color:#8794a8;margin-top:0}
+#viewPresencial #weekGrid .mod-card.empty{min-height:40px!important;font-size:11px;background:transparent!important;border:1px dashed #dce2eb!important;border-radius:7px;opacity:.8;margin-bottom:7px}
+#viewPresencial #weekGrid .planner-holiday-warning{padding:8px;font-size:11px;border-radius:7px}
+@media(max-width:700px){#viewPresencial #weekGrid>.day-col{padding:5px}#viewPresencial #weekGrid .mod-title{font-size:13px!important}#viewPresencial #weekGridFixedHeads .day-head{padding:5px!important}#viewPresencial #weekGridFixedHeads .day-name{padding:5px 7px}}
+
+
 </style><script type="application/x-planner-startup">
 // Acesso às opções de sincronização pelo indicador do cabeçalho.
 function instalarComparacaoPlanner() {
@@ -21668,6 +21698,10 @@ const focusRenderPres=renderNpNotas;renderNpNotas=function(...args){const result
 const focusRenderEad=renderNotasEad;renderNotasEad=function(...args){const result=focusRenderEad(...args);decorateGradeFocus('ead');return result;};
 if(state.view==='notaspres')renderNpNotas();else if(state.view==='notasead')renderNotasEad();
 
+
+function simplifyWeekLabels(){document.querySelectorAll('#weekGrid .mod-card[data-key] .mod-num').forEach(label=>{const number=label.textContent.match(/\d+/)?.[0];if(number){label.textContent='M'+number;label.title='Módulo '+number;label.setAttribute('aria-label','Módulo '+number);}});}
+const minimalWeekRender=render;render=function(...args){const result=minimalWeekRender(...args);simplifyWeekLabels();return result;};
+simplifyWeekLabels();
 
 if(state.view==='ead')epRender();
 </script>
