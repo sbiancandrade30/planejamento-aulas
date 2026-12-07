@@ -18840,6 +18840,7 @@ function _pwaIconSvg192() {
 .quiz-import-open{margin:8px 0}
 @media(max-width:600px){.quiz-import-options{grid-template-columns:1fr}}
 .quiz-upload-box{border:1px solid #ceddf4;background:#f5f8fe;padding:12px;border-radius:10px;margin:12px 0}.quiz-upload-box label{display:block;font-size:12px;font-weight:600}.quiz-upload-box input[type=file]{width:100%;padding:8px 0;color:#38567f}.quiz-upload-box .btn{font-size:12px;padding:6px 10px}.quiz-upload-box p{font-size:12px;line-height:1.5;margin:8px 0 0}.quiz-upload-box #quizImportMessage{padding:8px;background:white;border-radius:6px;color:#315d8c}.quiz-upload-box #quizImportMessage[data-error=true]{color:#ac4534}.quiz-upload-box #quizImportFileName{font-size:11px;color:#71829a;overflow-wrap:anywhere}
+#quizComparisonSummary{padding:10px 12px;background:#f7f9fd;border:1px solid #dce5f2;border-radius:9px;margin:10px 0;font-size:12px}.quiz-comparison-baseline{margin:0 0 8px;font-size:11px;color:#647b99;overflow-wrap:anywhere}.quiz-comparison-stats,.quiz-comparison-actions{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:7px}.quiz-comparison-stats button{font:inherit;font-size:11px;background:white;border:1px solid #d8e2f0;color:#4b6b97;border-radius:6px;padding:6px 9px;cursor:pointer}.quiz-comparison-stats button[aria-pressed=true]{background:#eaf1ff;border-color:#b3cafa}.quiz-comparison-label[data-kind=same]{color:#358061}.quiz-comparison-label[data-kind=new],.quiz-comparison-label[data-kind=pending]{color:#316cb4}.quiz-comparison-label[data-kind=changed],.quiz-comparison-label[data-kind=duplicate]{color:#9b6d2f}.quiz-import-table .quiz-comparison-before{white-space:nowrap;margin-top:5px}.quiz-import-table tr[hidden]{display:none!important}#quizComparisonSummary details{color:#71849e;font-size:11px}#quizComparisonSummary details p{margin:4px 0}
 
 .planner-deadline-control,.planner-delivery-control{margin:6px auto 2px;max-width:205px;text-align:center;font-size:10px;font-weight:400;letter-spacing:0;text-transform:none;color:#53647d}
 .planner-deadline-control summary,.planner-delivery-control summary{cursor:pointer;list-style:revert;font-size:10px}
@@ -20141,6 +20142,7 @@ function openQuizImport(){
   dialog.querySelector('#quizImportApply').onclick=quizApplyImport;
 }
 async function quizLoadImportFile(file){
+  document.getElementById('quizComparisonSummary')?.remove();
   const session=quizImportSession;if(!file||!session)return;
   const loadId=session.loadId=(session.loadId||0)+1;
   const read=document.getElementById('quizImportReadFile');if(read){read.disabled=true;read.textContent='Lendo…';}
@@ -20164,6 +20166,7 @@ async function quizLoadImportFile(file){
   finally{clearTimeout(timer);if(read?.isConnected&&session.loadId===loadId){read.disabled=false;read.textContent='Ler arquivo novamente';}}
 }
 async function quizUseImportCsv(index){
+  document.getElementById('quizComparisonSummary')?.remove();
   const session=quizImportSession;if(!session?.files[index])return;
   const file=session.files[index];session.file=file.name;session.rows=[];session.sourceRows=[];document.getElementById('quizImportApply').disabled=true;
   document.getElementById('quizHeaderMapping')?.remove();let text='';
@@ -20171,6 +20174,7 @@ async function quizUseImportCsv(index){
   catch(error){document.getElementById('quizImportMessage').textContent=error.message;document.getElementById('quizImportPreview').replaceChildren();if(text&&typeof wfOfferQuizMapping==='function')wfOfferQuizMapping(text,session);}
 }
 function quizBuildImportPreview(){
+  document.getElementById('quizComparisonSummary')?.remove();
   const session=quizImportSession;if(!session)return;
   const data=getNeadDisc(session.disc),id=document.getElementById('quizImportActivity').value,activity=data.atividades.find(item=>item.id===id);if(!activity)return;
   session.activityId=id;session.activityBefore=JSON.stringify(activity);
@@ -20186,13 +20190,13 @@ function quizBuildImportPreview(){
   const preview=document.getElementById('quizImportPreview');preview.replaceChildren();
   const table=document.createElement('table');table.className='quiz-import-table';table.innerHTML='<thead><tr><th>Importar</th><th>Nome no arquivo / aluno no Planner</th><th>Resultado</th><th>Situação</th><th>Nota final</th></tr></thead><tbody></tbody>';
   session.rows.forEach(row=>{
-    const tr=document.createElement('tr'),checkCell=document.createElement('td'),check=document.createElement('input');check.type='checkbox';check.checked=row.selected;check.setAttribute('aria-label','Importar '+row.name);check.onchange=()=>row.selected=check.checked;checkCell.append(check);
+    const tr=document.createElement('tr'),checkCell=document.createElement('td'),check=document.createElement('input');row.element=tr;row.checkControl=check;check.type='checkbox';check.checked=row.selected;check.setAttribute('aria-label','Importar '+row.name);check.onchange=()=>{row.selected=check.checked;row.selectionTouched=true;};checkCell.append(check);
     const nameCell=document.createElement('td'),name=document.createElement('div');name.textContent=row.name;nameCell.append(name);
     const roster=document.createElement('select');roster.setAttribute('aria-label','Aluno correspondente a '+row.name);roster.add(new Option('Não importar / escolher aluno',''));names.forEach(name=>roster.add(new Option(name,name)));roster.value=row.target;
-    roster.onchange=()=>{row.target=roster.value;row.before=JSON.stringify(data.alunos[row.target]?.[id]);row.selected=false;check.checked=false;};nameCell.append(roster);
-    const hint=document.createElement('small');hint.textContent=[row.stamp,row.existing?'Já existe lançamento — confira antes de substituir':'',row.duplicate?'Resposta repetida — escolha uma tentativa':''].filter(Boolean).join(' · ');nameCell.append(hint);
+    roster.onchange=()=>{row.target=roster.value;row.before=JSON.stringify(data.alunos[row.target]?.[id]);row.selected=false;row.selectionTouched=false;check.checked=false;row.status=quizComparisonStatus(row,data.alunos[row.target]?.[id]);row.statusControl.value=row.status;quizUpdateImportGrade(row);quizComparisonRefresh();};nameCell.append(roster);
+    const hint=document.createElement('small');hint.textContent=row.stamp;nameCell.append(hint);const comparison=document.createElement('small');comparison.className='quiz-comparison-label';row.comparisonControl=comparison;nameCell.append(comparison);
     const scoreCell=document.createElement('td');scoreCell.textContent=Number.isFinite(row.score)&&row.max>0?row.score+' / '+row.max+(row.correct!=null?' · '+row.correct+'/'+row.total+' acertos':' · nota proporcional'):'Sem pontuação válida';
-    const statusCell=document.createElement('td'),status=document.createElement('select');status.setAttribute('aria-label','Situação de '+row.name);[['','Conferir'],['prazo','No prazo'],['atrasado','Atrasado']].forEach(([value,label])=>status.add(new Option(label,value)));status.onchange=()=>{row.status=status.value;quizUpdateImportGrade(row);};row.statusControl=status;statusCell.append(status);
+    const statusCell=document.createElement('td'),status=document.createElement('select');status.setAttribute('aria-label','Situação de '+row.name);[['','Conferir'],['prazo','No prazo'],['atrasado','Atrasado']].forEach(([value,label])=>status.add(new Option(label,value)));status.onchange=()=>{row.status=status.value;quizUpdateImportGrade(row);quizComparisonRefresh();};row.statusControl=status;statusCell.append(status);
     const grade=document.createElement('td');row.gradeControl=grade;tr.append(checkCell,nameCell,scoreCell,statusCell,grade);table.tBodies[0].append(tr);
   });
   preview.append(table);
@@ -20205,8 +20209,8 @@ function quizApplyImportStatus(){
   const session=quizImportSession;if(!session)return;
   const deadline=document.getElementById('quizImportDeadline').value,defaultStatus=document.getElementById('quizImportStatus').value;
   const time=deadline?new Date(deadline).getTime():null;
-  session.rows.forEach(row=>{row.status=time!=null&&row.time!=null?(row.time<=time?'prazo':'atrasado'):defaultStatus;row.statusControl.value=row.status;quizUpdateImportGrade(row);});
-  document.getElementById('quizImportMessage').textContent=session.rows.length+' respostas · '+session.rows.filter(row=>row.target).length+' nomes reconhecidos. Confira turma, atividade, nomes e situações. Nenhum dado foi gravado.';
+  const data=getNeadDisc(session.disc);session.rows.forEach(row=>{row.status=quizComparisonStatus(row,data.alunos[row.target]?.[session.activityId]);row.statusControl.value=row.status;quizUpdateImportGrade(row);});
+  quizComparisonRefresh();
 }
 function quizUpdateImportGrade(row){
   const session=quizImportSession,activity=getNeadDisc(session.disc).atividades.find(item=>item.id===session.activityId),valid=Number.isFinite(row.score)&&row.score>=0&&row.max>0&&row.score<=row.max;
@@ -20232,7 +20236,7 @@ function quizApplyImport(){
     if(!commitProductivity('importação de questionário CSV/ZIP',()=>{
       const deadline=document.getElementById('quizImportDeadline').value;
       activity.prazoEntrega=deadline?new Date(deadline).toISOString():'';
-      for(const student of Object.values(data.alunos)){if(student[activity.id])plannerRecalculateDelivery(activity,student[activity.id]);}
+      // Only selected rows are changed during import. Other entries remain intact.
       // Preencha um total ausente, sem mudar a escala de contagens já existentes.
       if(countsCompatible&&!activity.totalQuestoes&&!Object.values(data.alunos).some(student=>Number.isInteger(student[activity.id]?.acertos)))activity.totalQuestoes=totals[0];
       for(const row of rows){
@@ -20243,6 +20247,7 @@ function quizApplyImport(){
         if(countsCompatible&&Number(activity.totalQuestoes)===row.total)entry.acertos=row.correct;
         entry.importacao={arquivo:session.file,pontuacao:row.score,maximo:row.max,acertos:row.correct,questoes:row.total,respostaEm:row.stamp};
       }
+      quizRememberImportSnapshot(session,activity);
     }))return;
     document.getElementById('plannerQuizImport').close();quizImportSession=null;quizRefresh(session.disc);showToast(rows.length+' resultados importados. Você pode desfazer pelo menu.');
   }catch(error){document.getElementById('quizImportMessage').textContent=error.message;}
@@ -21709,6 +21714,38 @@ if(state.view==='notaspres')renderNpNotas();else if(state.view==='notasead')rend
 function simplifyWeekLabels(){document.querySelectorAll('#weekGrid .mod-card[data-key] .mod-num').forEach(label=>{const number=label.textContent.match(/\d+/)?.[0];if(number){label.textContent='M'+number;label.title='Módulo '+number;label.setAttribute('aria-label','Módulo '+number);}});}
 const minimalWeekRender=render;render=function(...args){const result=minimalWeekRender(...args);simplifyWeekLabels();return result;};
 simplifyWeekLabels();
+
+function quizSameSubmission(row,entry){const prior=entry?.entregueEm?new Date(entry.entregueEm).getTime():quizSubmissionTime(entry?.importacao?.respostaEm);if(row.time!=null&&Number.isFinite(prior))return row.time===prior;return !!entry?.importacao&&String(row.stamp||'').trim()===String(entry.importacao.respostaEm||'').trim();}
+function quizComparisonStatus(row,entry){const deadline=document.getElementById('quizImportDeadline').value,time=deadline?new Date(deadline).getTime():null,chosen=document.getElementById('quizImportStatus').value;if(time!=null&&Number.isFinite(time)&&row.time!=null)return row.time<=time?'prazo':'atrasado';if(chosen)return chosen;return quizSameSubmission(row,entry)&&['prazo','atrasado'].includes(entry?.status)?entry.status:'';}
+function quizComparisonResult(row,entry,previous){
+ const oldKnown=entry?.nota!==undefined&&entry.nota!==null&&entry.nota!==''&&Number.isFinite(Number(entry.nota)),oldFinal=entry?.status==='nao'?0:oldKnown?Number(entry.nota)*(entry.status==='atrasado'?.5:1):null,newFinal=row.grade!=null&&row.status?row.grade*(row.status==='atrasado'?.5:1):null;
+ if(!row.target)return {kind:'unmatched',label:'Nome não identificado — escolha o aluno'};
+ if(row.duplicate)return {kind:'duplicate',label:'Mais de uma resposta para este aluno — escolha uma tentativa',oldFinal,newFinal};
+ if(row.grade==null)return {kind:'review',label:'Pontuação inválida — conferir o arquivo',oldFinal,newFinal};
+ if(!oldKnown&&entry?.status!=='nao')return {kind:previous.has(row.target)?'pending':'new',label:previous.has(row.target)?'Já constava no arquivo anterior · ainda sem nota lançada':'Nova resposta no arquivo',oldFinal,newFinal};
+ if(entry?.status==='nao'&&!entry.importacao&&!previous.has(row.target))return {kind:'new',label:'Resposta agora encontrada · antes estava como não entregue',oldFinal,newFinal};
+ const oldStampKnown=!!entry?.entregueEm||!!entry?.importacao?.respostaEm,newAttempt=oldStampKnown&&!!row.stamp&&!quizSameSubmission(row,entry),same=newFinal!=null&&oldFinal!=null&&Math.abs(newFinal-oldFinal)<.00001&&row.status===entry.status;
+ if(same&&!newAttempt)return {kind:'same',label:'Nota e situação iguais · lançamento preservado',oldFinal,newFinal};
+ if(newAttempt)return {kind:'changed',label:'Nova tentativa / data de resposta diferente'+(same?' · nota igual':''),oldFinal,newFinal};
+ return {kind:newFinal==null?'review':'changed',label:newFinal==null?'Já há lançamento · confira a situação para comparar':'Nota ou situação diferente · substituição depende da sua seleção',oldFinal,newFinal};
+}
+function quizRememberImportSnapshot(session,activity){activity.lastImportSnapshot={arquivo:session.file,importadoEm:new Date().toISOString(),nomes:[...new Set(session.rows.filter(r=>r.target).map(r=>r.target))]};}
+function quizComparisonRefresh(){
+ const session=quizImportSession;if(!session?.rows.length)return;const data=getNeadDisc(session.disc),activity=data.atividades.find(a=>a.id===session.activityId);if(!activity)return;const previous=new Set(activity.lastImportSnapshot?.nomes||Object.entries(data.alunos||{}).filter(([,a])=>a[activity.id]?.importacao).map(([name])=>name)),targets=new Map();session.rows.forEach(r=>{if(r.target)targets.set(r.target,(targets.get(r.target)||0)+1);});const counts={same:0,new:0,pending:0,changed:0,review:0,unmatched:0,duplicate:0};
+ session.rows.forEach(row=>{const entry=data.alunos[row.target]?.[activity.id];row.duplicate=(targets.get(row.target)||0)>1;const result=quizComparisonResult(row,entry,previous);row.comparison=result;counts[result.kind]++;if(!row.selectionTouched)row.selected=['new','pending'].includes(result.kind)&&(!entry?.nota||entry.status==='nao'||entry.nota==='');if(result.kind==='same'||!row.target||row.grade==null)row.selected=false;row.checkControl.checked=row.selected;row.checkControl.disabled=result.kind==='same';row.comparisonControl.textContent=result.label;row.comparisonControl.dataset.kind=result.kind;
+  row.element.querySelector('.quiz-comparison-before')?.remove();if(result.oldFinal!=null){const old=document.createElement('small');old.className='quiz-comparison-before';old.textContent='Atual: '+assessmentNumber(result.oldFinal)+' pts'+(entry?.status?' · '+({prazo:'no prazo',atrasado:'atrasado',nao:'não entregue'}[entry.status]||entry.status):'');row.gradeControl.append(old);}
+ });
+ let panel=document.getElementById('quizComparisonSummary');if(!panel){panel=document.createElement('section');panel.id='quizComparisonSummary';document.getElementById('quizImportPreview').before(panel);}panel.replaceChildren();
+ const baseline=document.createElement('p');baseline.className='quiz-comparison-baseline';baseline.textContent=activity.lastImportSnapshot?'Comparando com '+activity.lastImportSnapshot.arquivo+'.':'Comparando com os lançamentos atuais. O arquivo anterior completo ainda não foi registrado pelo Planner.';panel.append(baseline);
+ const stats=document.createElement('div');stats.className='quiz-comparison-stats';const labels={same:'Iguais',new:'Novas respostas',pending:'Ainda sem lançamento',changed:'Alteradas',review:'Conferir',unmatched:'Nomes não identificados',duplicate:'Respostas repetidas'};
+ const applyFilter=kind=>{session.rows.forEach(r=>r.element.hidden=kind!=='all'&&r.comparison.kind!==kind);stats.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.kind===kind)));};
+ for(const [kind,label]of [['all','Todas'],...Object.entries(labels)]){if(kind!=='all'&&!counts[kind])continue;const b=document.createElement('button');b.type='button';b.dataset.kind=kind;b.textContent=label+' · '+(kind==='all'?session.rows.length:counts[kind]);b.onclick=()=>applyFilter(kind);stats.append(b);}panel.append(stats);applyFilter('all');
+ const actions=document.createElement('div');actions.className='quiz-comparison-actions';const choose=document.createElement('button');choose.type='button';choose.className='btn btn-outline';choose.textContent='Selecionar apenas novas / pendentes';choose.onclick=()=>{session.rows.forEach(r=>{r.selected=['new','pending'].includes(r.comparison.kind)&&!!r.target&&!r.duplicate&&r.grade!=null;r.selectionTouched=true;r.checkControl.checked=r.selected;});};actions.append(choose);panel.append(actions);
+ if(document.getElementById('quizImportDeadline').value!==plannerLocalDateTime(activity.prazoEntrega)){const note=document.createElement('p');note.className='quiz-comparison-baseline';note.textContent='Prazo alterado: nesta importação, somente os alunos selecionados terão o lançamento atualizado.';panel.append(note);}
+ const missing=[...previous].filter(name=>!targets.has(name));if(missing.length){const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent=missing.length+' aluno(s) do arquivo anterior não aparecem neste · notas preservadas';details.append(summary);missing.forEach(name=>{const p=document.createElement('p');p.textContent=name;details.append(p);});panel.append(details);}
+ document.getElementById('quizImportMessage').textContent=counts.same+' iguais · '+counts.new+' novas respostas · '+counts.changed+' alteradas'+(counts.pending?' · '+counts.pending+' pendentes':'')+'. Confira a prévia; nenhum lançamento foi alterado.';
+}
+
 
 if(state.view==='ead')epRender();
 </script>
