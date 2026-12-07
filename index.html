@@ -19197,6 +19197,10 @@ dialog[id^=ead] [role=status]{color:#9a3412;font-size:11px}
 
 .grade-focus-tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:8px 0}.grade-focus-tools input{font:inherit;font-size:12px;padding:7px 10px;border:1px solid #dce4ef;border-radius:7px;min-width:0;width:210px;max-width:100%;box-sizing:border-box;background:white;color:#294563}.grade-focus-tools button{font:inherit;font-size:11px;border:1px solid #dce4ef;border-radius:7px;padding:7px 10px;background:white;color:#617994;cursor:pointer}.grade-focus-tools button[aria-pressed=true]{background:#edf3ff;border-color:#bbd0f6;color:#245ab2}.grade-focus-tools button[data-mode=low][aria-pressed=true]{background:#fff4e7;border-color:#edcc9b;color:#946025}.nead-table td.grade-focus-low{background:#fff8ef!important}.nead-table td.grade-focus-low input.nead-nota-input{border-color:#e4c591!important}.grade-focus-empty{font-size:12px;color:#73869f;margin:10px 0}.grade-focus-empty[hidden],.nead-table tbody tr[hidden]{display:none!important}@media(max-width:600px){.grade-focus-tools input{width:100%}}
 .nead-table td.grade-focus-maximum{background:#e4f5e9!important}.nead-table td.grade-focus-maximum input.nead-nota-input{border-color:#a9d7b6!important;background:#f3fbf5!important;color:#247044!important}
+#neadNotasView .nead-table td.grade-focus-low,#neadNotasView .nead-table td.grade-focus-maximum{background:transparent!important}
+#neadNotasView .nead-table td.grade-focus-low input.nead-nota-input,#neadNotasView .nead-table td.grade-focus-maximum input.nead-nota-input{background:var(--surface2,#f7f9fc)!important;border-color:var(--border,#dce4ef)!important}
+#neadNotasView .nead-table td.grade-focus-low input.nead-nota-input{color:#9a650c!important}
+#neadNotasView .nead-table td.grade-focus-maximum input.nead-nota-input{color:#247044!important}
 
 /* A quiet weekly board: readable titles, compact metadata and soft columns. */
 #viewPresencial #weekGrid{gap:10px!important;align-items:start}
