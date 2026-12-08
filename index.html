@@ -18841,6 +18841,7 @@ function _pwaIconSvg192() {
 @media(max-width:600px){.quiz-import-options{grid-template-columns:1fr}}
 .quiz-upload-box{border:1px solid #ceddf4;background:#f5f8fe;padding:12px;border-radius:10px;margin:12px 0}.quiz-upload-box label{display:block;font-size:12px;font-weight:600}.quiz-upload-box input[type=file]{width:100%;padding:8px 0;color:#38567f}.quiz-upload-box .btn{font-size:12px;padding:6px 10px}.quiz-upload-box p{font-size:12px;line-height:1.5;margin:8px 0 0}.quiz-upload-box #quizImportMessage{padding:8px;background:white;border-radius:6px;color:#315d8c}.quiz-upload-box #quizImportMessage[data-error=true]{color:#ac4534}.quiz-upload-box #quizImportFileName{font-size:11px;color:#71829a;overflow-wrap:anywhere}
 #quizComparisonSummary{padding:10px 12px;background:#f7f9fd;border:1px solid #dce5f2;border-radius:9px;margin:10px 0;font-size:12px}.quiz-comparison-baseline{margin:0 0 8px;font-size:11px;color:#647b99;overflow-wrap:anywhere}.quiz-comparison-stats,.quiz-comparison-actions{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:7px}.quiz-comparison-stats button{font:inherit;font-size:11px;background:white;border:1px solid #d8e2f0;color:#4b6b97;border-radius:6px;padding:6px 9px;cursor:pointer}.quiz-comparison-stats button[aria-pressed=true]{background:#eaf1ff;border-color:#b3cafa}.quiz-comparison-label[data-kind=same]{color:#358061}.quiz-comparison-label[data-kind=new],.quiz-comparison-label[data-kind=pending]{color:#316cb4}.quiz-comparison-label[data-kind=changed],.quiz-comparison-label[data-kind=duplicate]{color:#9b6d2f}.quiz-import-table .quiz-comparison-before{white-space:nowrap;margin-top:5px}.quiz-import-table tr[hidden]{display:none!important}#quizComparisonSummary details{color:#71849e;font-size:11px}#quizComparisonSummary details p{margin:4px 0}
+.quiz-import-footer{position:sticky;bottom:-22px;z-index:6;background:white;border-top:1px solid #e1e8f2;margin-top:8px;padding:12px 0 4px}.quiz-import-footer-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#quizImportFeedback{margin:0 0 9px;padding:9px 11px;background:#fff2ef;border:1px solid #efc8bf;border-radius:7px;color:#a64536;font-size:12px;line-height:1.5}.quiz-import-table input:disabled{opacity:.45}
 
 .planner-deadline-control,.planner-delivery-control{margin:6px auto 2px;max-width:205px;text-align:center;font-size:10px;font-weight:400;letter-spacing:0;text-transform:none;color:#53647d}
 .planner-deadline-control summary,.planner-delivery-control summary{cursor:pointer;list-style:revert;font-size:10px}
@@ -20096,11 +20097,12 @@ function quizFraction(value){
   return match?{score:Number(match[1].replace(',','.')),max:Number(match[2].replace(',','.'))}:null;
 }
 function quizSubmissionTime(value){
-  const match=String(value||'').match(/^(\d{4})[/-](\d{2})[/-](\d{2})\s+(\d{1,2}):(\d{2}):(\d{2})(?:\s+(AM|PM))?\s+GMT([+-]\d{1,2})(?::?(\d{2}))?$/i);
-  if(!match)return null;
-  let hour=Number(match[4]);if(match[7])hour=hour%12+(match[7].toUpperCase()==='PM'?12:0);
-  const zone=Number(match[8])*60+(Number(match[8])<0?-1:1)*Number(match[9]||0);
-  return Date.UTC(Number(match[1]),Number(match[2])-1,Number(match[3]),hour,Number(match[5]),Number(match[6]))-zone*60000;
+  const text=String(value||'').trim().replace(/[\u2010-\u2015\u2212]/g,'-').replace(/\s+/g,' '),match=text.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})\s+(\d{1,2}):(\d{2}):(\d{2})(?:\s*(AM|PM))?\s+(.+)$/i);if(!match)return null;
+  const zone=match[8].match(/^GMT\s*([+-]\d{1,2})(?::?(\d{2}))?$/i)||match[8].match(/^([+-]\d{1,2})(?::?(\d{2}))?\s*GMT$/i);if(!zone)return null;
+  let hour=Number(match[4]);if(match[7]){if(hour<1||hour>12)return null;hour=hour%12+(match[7].toUpperCase()==='PM'?12:0);}
+  const y=Number(match[1]),m=Number(match[2]),d=Number(match[3]),minute=Number(match[5]),second=Number(match[6]),offset=Number(zone[1])*60+(zone[1].startsWith('-')?-1:1)*Number(zone[2]||0),date=new Date(Date.UTC(y,m-1,d,hour,minute,second));
+  if(hour>23||minute>59||second>59||Math.abs(Number(zone[1]))>14||Number(zone[2]||0)>59||date.getUTCFullYear()!==y||date.getUTCMonth()!==m-1||date.getUTCDate()!==d)return null;
+  return date.getTime()-offset*60000;
 }
 function quizReadFormsCsv(text,mapping=null){
   const rows=quizParseCsv(text),headers=rows.shift()||[],normalized=headers.map(value=>quizNormalize(value).replace(/[\s:*?]+$/g,''));
@@ -20228,7 +20230,7 @@ function quizApplyImport(){
     if(getActiveClassId()!==session.classId||document.getElementById('neadDisc').value!==session.disc)throw new Error('A turma ou disciplina mudou. Abra novamente a importação.');
     const data=getNeadDisc(session.disc),activity=data.atividades.find(item=>item.id===session.activityId);
     if(JSON.stringify(activity)!==session.activityBefore)throw new Error('A atividade foi alterada. Gere novamente a prévia.');
-    const rows=session.rows.filter(row=>row.selected);if(!rows.length)throw new Error('Selecione pelo menos um aluno.');
+    const rows=session.rows.filter(row=>row.selected);if(!rows.length)throw new Error(session.rows.length&&session.rows.every(row=>row.comparison?.kind==='same')?'Todos os resultados são iguais aos lançamentos atuais. Nada precisa ser importado.':'Selecione pelo menos um aluno com resultado novo ou alterado.');
     const targets=new Set();
     for(const row of rows){
       if(!row.target||!getNomesAlunos().includes(row.target))throw new Error('Escolha o aluno correspondente a '+row.name+'.');
@@ -20253,9 +20255,9 @@ function quizApplyImport(){
         entry.importacao={arquivo:session.file,pontuacao:row.score,maximo:row.max,acertos:row.correct,questoes:row.total,respostaEm:row.stamp};
       }
       quizRememberImportSnapshot(session,activity);
-    }))return;
+    })){quizImportShowProblem('Não foi possível salvar. Os lançamentos anteriores foram preservados. Confira também o aviso de armazenamento.');return;}
     document.getElementById('plannerQuizImport').close();quizImportSession=null;quizRefresh(session.disc);showToast(rows.length+' resultados importados. Você pode desfazer pelo menu.');
-  }catch(error){document.getElementById('quizImportMessage').textContent=error.message;}
+  }catch(error){quizImportShowProblem(error.message);}
 }
 function quizAddImportButton(){
   if(isProfessorMode())return;
@@ -21736,8 +21738,8 @@ function quizComparisonResult(row,entry,previous){
 }
 function quizRememberImportSnapshot(session,activity){activity.lastImportSnapshot={arquivo:session.file,importadoEm:new Date().toISOString(),nomes:[...new Set(session.rows.filter(r=>r.target).map(r=>r.target))]};}
 function quizComparisonRefresh(){
- const session=quizImportSession;if(!session?.rows.length)return;const data=getNeadDisc(session.disc),activity=data.atividades.find(a=>a.id===session.activityId);if(!activity)return;const previous=new Set(activity.lastImportSnapshot?.nomes||Object.entries(data.alunos||{}).filter(([,a])=>a[activity.id]?.importacao).map(([name])=>name)),targets=new Map();session.rows.forEach(r=>{if(r.target)targets.set(r.target,(targets.get(r.target)||0)+1);});const counts={same:0,new:0,pending:0,changed:0,review:0,unmatched:0,duplicate:0};
- session.rows.forEach(row=>{const entry=data.alunos[row.target]?.[activity.id];row.duplicate=(targets.get(row.target)||0)>1;const result=quizComparisonResult(row,entry,previous);row.comparison=result;counts[result.kind]++;if(!row.selectionTouched)row.selected=['new','pending'].includes(result.kind)&&(!entry?.nota||entry.status==='nao'||entry.nota==='');if(result.kind==='same'||!row.target||row.grade==null)row.selected=false;row.checkControl.checked=row.selected;row.checkControl.disabled=result.kind==='same';row.comparisonControl.textContent=result.label;row.comparisonControl.dataset.kind=result.kind;
+ const session=quizImportSession;if(!session?.rows.length)return;quizImportClearProblem();const refreshButton=document.getElementById('quizImportRecompare');if(refreshButton)refreshButton.disabled=false;const data=getNeadDisc(session.disc),activity=data.atividades.find(a=>a.id===session.activityId);if(!activity)return;const previous=new Set(activity.lastImportSnapshot?.nomes||Object.entries(data.alunos||{}).filter(([,a])=>a[activity.id]?.importacao).map(([name])=>name)),targets=new Map();session.rows.forEach(r=>{if(r.target)targets.set(r.target,(targets.get(r.target)||0)+1);});const counts={same:0,new:0,pending:0,changed:0,review:0,unmatched:0,duplicate:0};
+ session.rows.forEach(row=>{const entry=data.alunos[row.target]?.[activity.id];row.duplicate=(targets.get(row.target)||0)>1;const result=quizComparisonResult(row,entry,previous);row.comparison=result;counts[result.kind]++;if(!row.selectionTouched)row.selected=['new','pending'].includes(result.kind)&&(!entry?.nota||entry.status==='nao'||entry.nota==='');if(result.kind==='same'||!row.target||row.grade==null)row.selected=false;row.checkControl.checked=row.selected;row.checkControl.disabled=result.kind==='same'||!row.target||row.grade==null;row.comparisonControl.textContent=result.label;row.comparisonControl.dataset.kind=result.kind;
   row.element.querySelector('.quiz-comparison-before')?.remove();if(result.oldFinal!=null){const old=document.createElement('small');old.className='quiz-comparison-before';old.textContent='Atual: '+assessmentNumber(result.oldFinal)+' pts'+(entry?.status?' · '+({prazo:'no prazo',atrasado:'atrasado',nao:'não entregue'}[entry.status]||entry.status):'');row.gradeControl.append(old);}
  });
  let panel=document.getElementById('quizComparisonSummary');if(!panel){panel=document.createElement('section');panel.id='quizComparisonSummary';document.getElementById('quizImportPreview').before(panel);}panel.replaceChildren();
@@ -21751,6 +21753,10 @@ function quizComparisonRefresh(){
  document.getElementById('quizImportMessage').textContent=counts.same+' iguais · '+counts.new+' novas respostas · '+counts.changed+' alteradas'+(counts.pending?' · '+counts.pending+' pendentes':'')+'. Confira a prévia; nenhum lançamento foi alterado.';
 }
 
+
+function quizImportClearProblem(){const feedback=document.getElementById('quizImportFeedback');if(feedback){feedback.textContent='';feedback.hidden=true;}document.getElementById('quizImportMessage')?.removeAttribute('data-error');}
+function quizImportShowProblem(message){const top=document.getElementById('quizImportMessage');if(top){top.textContent=message;top.dataset.error='true';}const feedback=document.getElementById('quizImportFeedback');if(feedback){feedback.textContent=message;feedback.hidden=false;feedback.scrollIntoView({block:'nearest'});}else showToast(message,true);}
+const quizFeedbackOpen=openQuizImport;openQuizImport=function(...args){const result=quizFeedbackOpen(...args),dialog=document.getElementById('plannerQuizImport');if(!dialog||!dialog.open)return result;const button=document.getElementById('quizImportApply'),footer=document.createElement('div');footer.className='quiz-import-footer';const feedback=document.createElement('p');feedback.id='quizImportFeedback';feedback.role='alert';feedback.hidden=true;const actions=document.createElement('div');actions.className='quiz-import-footer-actions';const refresh=document.createElement('button');refresh.id='quizImportRecompare';refresh.type='button';refresh.className='btn btn-outline';refresh.textContent='Refazer comparação';refresh.disabled=true;refresh.onclick=()=>{quizImportClearProblem();quizBuildImportPreview();};button.before(footer);actions.append(button,refresh);footer.append(feedback,actions);return result;};
 
 function openFrequencyBatchReason(){
  const disc=document.getElementById('freqDisc').value,date=document.getElementById('freqData').value,classId=getActiveClassId();if(!disc||!date)return showToast('Selecione a data e a disciplina.',true);if(isProfessorMode())return;
