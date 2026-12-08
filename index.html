@@ -15302,7 +15302,7 @@ function setNeadNotaLancar(disc, nome, atvId, nota) {
   const data = getNeadDisc(disc);
   if (!data.alunos[nome]) data.alunos[nome] = {};
   if (!data.alunos[nome][atvId]) data.alunos[nome][atvId] = { status:'prazo', nota:'' };
-  data.alunos[nome][atvId].nota = nota;
+  data.alunos[nome][atvId].nota = nota; data.alunos[nome][atvId].gradeScaleMax=neadAtivValorMax(data.atividades.find(a=>a.id===atvId));
   saveData();
 }
 
@@ -15332,7 +15332,7 @@ function setNeadNota(disc, nome, atv, nota) {
   const data = getNeadDisc(disc);
   if (!data.alunos[nome]) data.alunos[nome] = {};
   if (!data.alunos[nome][atv]) data.alunos[nome][atv] = { status:'prazo', nota:'' };
-  data.alunos[nome][atv].nota = nota;
+  data.alunos[nome][atv].nota = nota; data.alunos[nome][atv].gradeScaleMax=neadAtivValorMax(data.atividades.find(a=>a.id===atv));
   saveData();
 }
 
@@ -17724,7 +17724,7 @@ function previewGradePaste() {
       const currentData=kind==='ead'?state.notasEad[disc]:state.notasPres[disc];
       rows.filter(row=>row.ready).forEach(row=>{
         if(!currentData.alunos[row.name])currentData.alunos[row.name]={};
-        if(kind==='ead')currentData.alunos[row.name][id]={...(currentData.alunos[row.name][id]||{}),nota:String(row.grade),status};
+        if(kind==='ead')currentData.alunos[row.name][id]={...(currentData.alunos[row.name][id]||{}),nota:String(row.grade),status,gradeScaleMax:neadAtivValorMax(currentData.atividades.find(a=>a.id===id))};
         else currentData.alunos[row.name][id]=String(row.grade);
       });
     },'colagem de notas');
@@ -19242,6 +19242,8 @@ dialog[id^=ead] [role=status]{color:#9a3412;font-size:11px}
 
 #plannerDiary{margin:auto;width:min(800px,calc(100vw - 24px));max-height:90dvh;overflow:auto}.diary-help,#diaryNotice{font-size:12px;line-height:1.5;color:#6b809b}.diary-fields{display:grid;grid-template-columns:1fr 2fr;gap:10px}.diary-fields label,.diary-output-label{display:grid!important;gap:6px;font-size:12px;color:#5b7394}.diary-fields input,.diary-fields select,#diaryOutput{font:inherit;width:100%;min-width:0;box-sizing:border-box;padding:9px;border:1px solid #d8e3f1;border-radius:7px;background:#f8faff;color:#28415f}.diary-pick-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;font-size:12px}#diaryModules{max-height:190px;overflow:auto;margin:8px 0;font-size:12px}#diaryModules label{display:flex;gap:8px;align-items:start;padding:8px;background:#f5f8fd;border-radius:6px;margin-bottom:5px}#diaryModules small{display:block;font-size:10px;color:#7b8da7;line-height:1.5;margin-top:3px}.diary-check{display:flex!important;gap:6px;align-items:center;font-size:12px}.diary-output-label{margin:14px 0}#diaryOutput{line-height:1.65;resize:vertical;background:white;min-height:160px}#diaryCopyStatus{font-size:12px;color:#4b7c6d;line-height:1.5}#plannerDiaryButton{white-space:nowrap;font-size:11px;padding:6px 9px}@media(max-width:550px){.diary-fields{grid-template-columns:1fr}}
 
+#quizRescaleDialog{margin:auto;width:min(980px,calc(100vw - 24px));max-height:90dvh;overflow:auto}#quizRescaleDialog>p{font-size:12px;color:#667e9b;line-height:1.5}#quizRescaleDialog>label{font-size:12px}#qrsOld{display:block;font:inherit;padding:8px;border:1px solid #dbe4f0;border-radius:7px;margin-top:5px;width:140px}#qrsActivities{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}#qrsActivities label{display:flex;gap:6px;align-items:center;padding:7px 9px;background:#f3f7fd;border-radius:6px;font-size:12px}#qrsPreview{overflow:auto;max-height:42vh;margin:12px 0}#qrsPreview table{border-collapse:collapse;width:100%;min-width:600px;font-size:12px}#qrsPreview th,#qrsPreview td{text-align:left;padding:8px;border-bottom:1px solid #e1e8f3}#qrsPreview th{position:sticky;top:0;background:#f4f7fc}#quizRescaleButton{font-size:11px;margin:8px 6px;padding:6px 9px}
+
 </style><script type="application/x-planner-startup">
 // Acesso às opções de sincronização pelo indicador do cabeçalho.
 function instalarComparacaoPlanner() {
@@ -19914,7 +19916,7 @@ function quizSetCorrect(disc,name,id,value){
   if(commitProductivity('lançamento de acertos do questionário',()=>{
     const student=data.alunos[name]||= {},entry=student[id]||= {status:'prazo',nota:''};
     if(value===''){delete entry.acertos;entry.nota='';}
-    else{entry.acertos=correct;entry.nota=String(quizScore(correct,total,neadAtivValorMax(activity)));}
+    else{entry.acertos=correct;entry.nota=String(quizScore(correct,total,neadAtivValorMax(activity)));entry.gradeScaleMax=neadAtivValorMax(activity);}
   }))quizRefresh(disc);
 }
 function quizSetTotal(disc,id,value){
@@ -19984,15 +19986,15 @@ saveNeadConfig=function(...args){
     const total=Number(activity.totalQuestoes);
     if(!Number.isInteger(total)||total<1||Object.values(data.alunos).some(student=>Number.isInteger(student[activity.id]?.acertos)&&student[activity.id].acertos>total))return showToast('Confira o total de questões: deve ser inteiro positivo e não pode ser menor que os acertos já registrados.',true);
   }
-  // Recalcule apenas lançamentos que possuem acertos, sem alterar notas manuais antigas.
+  const previousActivities=classClone(data.atividades,[]);
   if(commitProductivity('configuração dos questionários EaD',()=>{
     data.atividades=classClone(neadConfigAtivs,[]);
     for(const activity of data.atividades){for(const student of Object.values(data.alunos)){
-      const entry=student[activity.id];if(entry&&typeof plannerRecalculateDelivery==='function')plannerRecalculateDelivery(activity,entry);if(!Number.isInteger(entry?.acertos))continue;
+      const entry=student[activity.id],previous=previousActivities.find(a=>a.id===activity.id);if(entry&&previous&&typeof quizAdjustEntryForNewMaximum==='function')quizAdjustEntryForNewMaximum(entry,previous,activity);if(entry&&typeof plannerRecalculateDelivery==='function')plannerRecalculateDelivery(activity,entry);if(!Number.isInteger(entry?.acertos))continue;
       if(activity.tipo!=='questionario'||!activity.totalQuestoes)delete entry.acertos;
-      else entry.nota=String(quizScore(entry.acertos,Number(activity.totalQuestoes),neadAtivValorMax(activity)));
+      else{entry.nota=String(quizScore(entry.acertos,Number(activity.totalQuestoes),neadAtivValorMax(activity)));entry.gradeScaleMax=neadAtivValorMax(activity);}
     }}
-  })){closeNeadConfig();onNeadDiscChange();showToast('Atividades salvas. Notas por acertos recalculadas.');}
+  })){closeNeadConfig();onNeadDiscChange();showToast('Atividades salvas. Notas ajustadas proporcionalmente ao valor de cada questionário.');}
 };
 for(const launch of [false,true]){
   const original=launch?setNeadNotaLancar:setNeadNota;
@@ -20248,7 +20250,7 @@ function quizApplyImport(){
       if(countsCompatible&&!activity.totalQuestoes&&!Object.values(data.alunos).some(student=>Number.isInteger(student[activity.id]?.acertos)))activity.totalQuestoes=totals[0];
       for(const row of rows){
         const student=data.alunos[row.target]||= {},entry=student[activity.id]||= {};
-        Object.assign(entry,{status:row.status,nota:String(row.grade)});delete entry.acertos;
+        Object.assign(entry,{status:row.status,nota:String(row.grade),gradeScaleMax:neadAtivValorMax(activity)});delete entry.acertos;
         if(row.time!=null)entry.entregueEm=new Date(row.time).toISOString();else delete entry.entregueEm;
         entry.statusManual=!deadline||row.time==null||row.status!==(row.time<=new Date(deadline).getTime()?'prazo':'atrasado');
         if(countsCompatible&&Number(activity.totalQuestoes)===row.total)entry.acertos=row.correct;
@@ -21210,9 +21212,10 @@ function openGroupGrade(kind){
   if(!selected.size){feedback.textContent='Selecione pelo menos um aluno.';return;}if(!raw||!Number.isFinite(grade)||grade<0||grade>max){feedback.textContent='Informe uma nota entre 0 e '+max+'.';return;}
   const names=[...selected].filter(name=>{const old=data.alunos?.[name]?.[column.id],existing=ead?(column.tipo==='resumo'?old?.status:old?.nota):old;const has=existing!==undefined&&existing!==null&&existing!=='';return (!has||replace)&&(ead?professorCanEditNeadField(disc,name,column.id,'nota')&&professorCanEditNeadField(disc,name,column.id,'status'):professorCanEditNpField(disc,name,column.id));});
   if(!names.length){feedback.textContent='Nenhuma nota alterada. Os registros estão preenchidos ou protegidos.';return;}
-  if(commitProductivity('nota para '+names.length+' alunos',()=>{data.alunos||={};names.forEach(name=>{const student=data.alunos[name]||={};if(ead){const entry=student[column.id]||={};entry.nota=column.tipo==='resumo'?'':String(grade);entry.status=status;entry.statusManual=true;delete entry.acertos;}else student[column.id]=String(grade);});})){dialog.close();if(ead)quizRefresh(disc);else renderNpNotas();showToast('Nota aplicada a '+names.length+' alunos'+(names.length<selected.size?' · '+(selected.size-names.length)+' mantidos':'')+'.');}
+  if(commitProductivity('nota para '+names.length+' alunos',()=>{data.alunos||={};names.forEach(name=>{const student=data.alunos[name]||={};if(ead){const entry=student[column.id]||={};entry.nota=column.tipo==='resumo'?'':String(grade);entry.gradeScaleMax=neadAtivValorMax(column);entry.status=status;entry.statusManual=true;delete entry.acertos;}else student[column.id]=String(grade);});})){dialog.close();if(ead)quizRefresh(disc);else renderNpNotas();showToast('Nota aplicada a '+names.length+' alunos'+(names.length<selected.size?' · '+(selected.size-names.length)+' mantidos':'')+'.');}
  };
 }
+
 
 
 
@@ -21811,6 +21814,34 @@ function openDiaryText(seedDate=''){
 function installDiaryButton(){const panel=document.querySelector('#planningPresencialConsult .planning-filter-panel');if(panel&&!document.getElementById('plannerDiaryButton')){const button=document.createElement('button');button.id='plannerDiaryButton';button.type='button';button.className='btn btn-outline';button.textContent='Texto para diário';button.title='Gerar conteúdo do dia para lançar no diário do SENAI';button.onclick=()=>openDiaryText();panel.append(button);}}
 const diaryRender=render;render=function(...args){const result=diaryRender(...args);installDiaryButton();return result;};
 const diaryView=setView;setView=function(...args){const result=diaryView(...args);installDiaryButton();return result;};installDiaryButton();
+
+function quizRounded(value){return Math.round(value*100)/100;}
+function quizOriginalProportion(entry){const source=entry?.importacao,score=Number(source?.pontuacao),max=Number(source?.maximo);return source&&Number.isFinite(score)&&max>0&&score>=0&&score<=max?score/max:null;}
+function quizAdjustEntryForNewMaximum(entry,before,after){
+ if(!entry||after.tipo!=='questionario')return;const max=neadAtivValorMax(after),oldMax=Number(entry.gradeScaleMax)||neadAtivValorMax(before);if(!max||!oldMax||max===oldMax)return;
+ if(Number.isInteger(entry.acertos)){const total=Number(after.totalQuestoes)||Number(before.totalQuestoes);if(Number.isInteger(total)&&total>0){entry.nota=String(quizScore(entry.acertos,total,max));entry.gradeScaleMax=max;return;}}
+ if(entry.nota!==''&&entry.nota!=null&&Number.isFinite(Number(entry.nota))&&!Number.isInteger(entry.acertos)){const raw=Number(entry.nota),ratio=quizOriginalProportion(entry),sameSource=ratio!=null&&Math.abs(raw-quizRounded(ratio*oldMax))<.001;entry.nota=String(sameSource?quizRounded(ratio*max):quizRounded(raw*max/oldMax));}
+ if(entry.nota!==''&&entry.nota!=null)entry.gradeScaleMax=max;
+}
+function quizScaleCandidate(activity,name,entry,oldMax){
+ const max=neadAtivValorMax(activity),raw=entry?.nota!==''&&entry?.nota!=null?Number(entry.nota):null,recorded=Number(entry?.gradeScaleMax),total=Number(activity.totalQuestoes),ratio=quizOriginalProportion(entry),row={id:activity.id,name,activity:plannerActivityLabel(activity),before:raw,after:raw,status:entry?.status,selected:false,enabled:false,reason:'Sem nota lançada'};
+ if(entry?.status==='nao'){row.reason='Não entregue — manter';return row;}if(recorded===max){row.reason='Já registrada na escala atual';return row;}
+ if(Number.isInteger(entry?.acertos)&&Number.isInteger(total)&&total>0&&entry.acertos>=0&&entry.acertos<=total){row.after=quizScore(entry.acertos,total,max);row.reason='Recalculada pelos acertos';}
+ else if(raw==null||!Number.isFinite(raw))return row;
+ else if(ratio!=null){const expectedOld=quizRounded(ratio*oldMax),expectedNew=quizRounded(ratio*max);if(Math.abs(raw-expectedNew)<.001){row.reason='Já proporcional à pontuação atual';return row;}if(Math.abs(raw-expectedOld)<.001){row.after=expectedNew;row.reason='Recalculada pela pontuação original do CSV';}else if(raw<=oldMax){row.after=quizRounded(raw*max/oldMax);row.reason='Nota diferente da origem do CSV — revisar proporção manual';row.review=true;}else{row.reason='Nota não corresponde à escala anterior — revisar individualmente';return row;}}
+ else if(raw>=0&&raw<=(recorded||oldMax)){if(recorded&&recorded!==oldMax){row.reason='Escala registrada diferente da informada — revisar';return row;}row.after=quizRounded(raw*max/oldMax);row.reason='Nota manual: proporção '+oldMax+' → '+max;}
+ else{row.reason='Acima da escala anterior — não alterar automaticamente';return row;}
+ if(row.after===row.before){row.reason='Já correta / sem diferença';return row;}row.enabled=true;row.selected=!row.review;return row;
+}
+function openQuizRescale(){
+ const disc=document.getElementById('neadDisc').value;if(!disc||isProfessorMode())return;const classId=getActiveClassId(),data=getNeadDisc(disc),activities=data.atividades.filter(a=>a.tipo==='questionario');
+ const dialog=plannerDialog('quizRescaleDialog','Corrigir escala das notas EaD','<p id="qrsDisc"></p><p>Para os questionários que passaram de 10 para 15 pontos: confira a escala antiga e selecione as avaliações. Os resumos e as situações de entrega serão preservados.</p><label>Valor antigo do questionário<input id="qrsOld" type="number" min="0.01" step="0.5" value="10"></label><div id="qrsActivities"></div><p>Acertos e CSV original permitem recalcular a proporção. Notas manuais usam nota antiga ÷ valor antigo × valor atual. O atraso continua valendo metade, aplicado uma única vez.</p><button id="qrsReview" type="button" class="btn btn-outline">Conferir conversão</button><p id="qrsMessage" role="status"></p><div id="qrsPreview"></div><button id="qrsApply" type="button" class="btn btn-primary" disabled>Aplicar correção selecionada</button>');document.getElementById('qrsDisc').textContent=disc;activities.forEach(a=>{const label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.value=a.id;check.checked=neadAtivValorMax(a)===15;label.append(check,document.createTextNode(plannerActivityLabel(a)+' · valor atual: '+neadAtivValorMax(a)+' pts'));document.getElementById('qrsActivities').append(label);});let rows=[],signature='',oldMax=10;const invalidate=()=>{rows=[];document.getElementById('qrsApply').disabled=true;document.getElementById('qrsPreview').replaceChildren();};dialog.querySelectorAll('input').forEach(input=>input.onchange=invalidate);
+ document.getElementById('qrsReview').onclick=()=>{invalidate();oldMax=Number(document.getElementById('qrsOld').value);const ids=new Set([...dialog.querySelectorAll('#qrsActivities input:checked')].map(c=>c.value));if(classId!==getActiveClassId()||!Number.isFinite(oldMax)||oldMax<=0||!ids.size){document.getElementById('qrsMessage').textContent='Confira turma, valor antigo e questionários selecionados.';return;}signature=JSON.stringify(getNeadDisc(disc));for(const activity of getNeadDisc(disc).atividades.filter(a=>ids.has(a.id))){for(const [name,student]of Object.entries(data.alunos||{})){if(student[activity.id])rows.push(quizScaleCandidate(activity,name,student[activity.id],oldMax));}}
+  const table=document.createElement('table');table.innerHTML='<thead><tr><th>Aplicar</th><th>Aluno / avaliação</th><th>Nota atual → corrigida</th><th>Origem</th></tr></thead><tbody></tbody>';rows.forEach(row=>{const tr=document.createElement('tr'),pick=document.createElement('td'),check=document.createElement('input');check.type='checkbox';check.checked=row.selected;check.disabled=!row.enabled;check.onchange=()=>row.selected=check.checked;pick.append(check);const name=document.createElement('td');name.textContent=row.name+' · '+row.activity;const grade=document.createElement('td'),factor=row.status==='atrasado'?.5:1;grade.textContent=(row.before==null?'—':assessmentNumber(quizRounded(row.before*factor)))+' → '+(row.after==null?'—':assessmentNumber(quizRounded(row.after*factor)))+' pts'+(factor===.5?' (atraso)':'');const reason=document.createElement('td');reason.textContent=row.reason;tr.append(pick,name,grade,reason);table.tBodies[0].append(tr);});document.getElementById('qrsPreview').append(table);document.getElementById('qrsMessage').textContent=rows.filter(r=>r.selected).length+' notas selecionadas para corrigir. As já proporcionais ficam preservadas.';document.getElementById('qrsApply').disabled=!rows.some(r=>r.enabled);};
+ document.getElementById('qrsApply').onclick=()=>{if(classId!==getActiveClassId()||signature!==JSON.stringify(getNeadDisc(disc))){invalidate();document.getElementById('qrsMessage').textContent='As notas mudaram. Confira a conversão novamente.';return;}const selected=rows.filter(r=>r.selected&&r.enabled);if(!selected.length)return document.getElementById('qrsMessage').textContent='Selecione ao menos uma nota para corrigir.';if(commitProductivity('correção proporcional da escala dos questionários',()=>{for(const row of selected){const entry=getNeadDisc(disc).alunos[row.name][row.id],activity=getNeadDisc(disc).atividades.find(a=>a.id===row.id);entry.nota=String(row.after);entry.gradeScaleMax=neadAtivValorMax(activity);entry.scaleCorrection={from:oldMax,to:entry.gradeScaleMax,before:row.before,after:row.after,at:new Date().toISOString()};}})){dialog.close();quizRefresh(disc);showToast(selected.length+' notas corrigidas. Atrasos e resumos preservados.');}};
+}
+const rescaleQuizRender=renderNotasEad;renderNotasEad=function(...args){const result=rescaleQuizRender(...args),root=document.getElementById('neadNotasView');if(!isProfessorMode()&&document.getElementById('neadDisc').value&&!root.querySelector('#quizRescaleButton')){const button=document.createElement('button');button.id='quizRescaleButton';button.type='button';button.className='btn btn-outline';button.textContent='Corrigir escala das notas';button.onclick=openQuizRescale;root.querySelector('.quiz-import-open')?.after(button);}return result;};
+if(state.view==='notasead')renderNotasEad();
 
 if(state.view==='ead')epRender();
 </script>
