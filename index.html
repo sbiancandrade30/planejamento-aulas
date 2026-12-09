@@ -21843,6 +21843,315 @@ function openQuizRescale(){
 const rescaleQuizRender=renderNotasEad;renderNotasEad=function(...args){const result=rescaleQuizRender(...args),root=document.getElementById('neadNotasView');if(!isProfessorMode()&&document.getElementById('neadDisc').value&&!root.querySelector('#quizRescaleButton')){const button=document.createElement('button');button.id='quizRescaleButton';button.type='button';button.className='btn btn-outline';button.textContent='Corrigir escala das notas';button.onclick=openQuizRescale;root.querySelector('.quiz-import-open')?.after(button);}return result;};
 if(state.view==='notasead')renderNotasEad();
 
+// Correção autorizada em 09/12/2026, conferida contra os cinco ZIPs RSCE.
+const RSCE_AUDIT_FIX={
+ "classId": "turma_mv5rpgcqhgh",
+ "disc": "Relações Socioprofissionais, Cidadania e Ética",
+ "key": "rsce-zips-20261209-v1",
+ "rows": [
+  {
+   "name": "KELVYN OLIVEIRA SILVA",
+   "id": "mwwcssqd",
+   "kind": "scale",
+   "nota": "6",
+   "before": "[\"4\",\"prazo\",null,\"2026-10-26T22:01:12.000Z\",false,null,8,20,\"2026/10/26 7:01:12 PM -3 GMT\"]"
+  },
+  {
+   "name": "EMANNUEL SOUZA JULIO",
+   "id": "mwwcssqd",
+   "kind": "scale",
+   "nota": "10.5",
+   "before": "[\"7\",\"prazo\",null,\"2026-12-01T16:03:57.000Z\",false,null,14,20,\"2026/12/01 1:03:57 PM -3 GMT\"]"
+  },
+  {
+   "name": "RAYLLER RIQUELME DANTAS",
+   "id": "mwwcssqd",
+   "kind": "scale",
+   "nota": "12.75",
+   "before": "[\"8.5\",\"prazo\",null,\"2026-12-03T00:02:37.000Z\",false,null,17,20,\"2026/12/02 9:02:37 PM -3 GMT\"]"
+  },
+  {
+   "name": "JOAO PEDRO SOARES RAPOSO",
+   "id": "mwwcssqd",
+   "kind": "scale",
+   "nota": "9.75",
+   "before": "[\"6.5\",\"prazo\",null,\"2026-12-03T00:54:07.000Z\",false,null,13,20,\"2026/12/02 9:54:07 PM -3 GMT\"]"
+  },
+  {
+   "name": "LUIS GUSTAVO BRENIKER DIAS",
+   "id": "mwwcssqd",
+   "kind": "scale",
+   "nota": "8.25",
+   "before": "[\"5.5\",\"prazo\",null,\"2026-12-03T01:13:09.000Z\",false,null,11,20,\"2026/12/02 10:13:09 PM -3 GMT\"]"
+  },
+  {
+   "name": "KAUA DA SILVA DINIZ",
+   "id": "mwwcssqd",
+   "kind": "scale",
+   "nota": "11.25",
+   "before": "[\"7.5\",\"prazo\",null,\"2026-12-03T01:43:47.000Z\",false,null,15,20,\"2026/12/02 10:43:47 PM -3 GMT\"]"
+  },
+  {
+   "name": "JOAO PEDRO FLAVIO DA SILVA",
+   "id": "mwwcssqd",
+   "kind": "scale",
+   "nota": "10.5",
+   "before": "[\"7\",\"prazo\",null,\"2026-12-03T01:50:06.000Z\",false,null,14,20,\"2026/12/02 10:50:06 PM -3 GMT\"]"
+  },
+  {
+   "name": "RYAN OLIMPIO BISSONI",
+   "id": "mwwcssqd",
+   "kind": "scale",
+   "nota": "3",
+   "before": "[\"2\",\"prazo\",null,\"2026-12-03T02:02:08.000Z\",false,null,4,20,\"2026/12/02 11:02:08 PM -3 GMT\"]"
+  },
+  {
+   "name": "NICOLAS HEINZI LOURENCO",
+   "id": "mwwcssqd",
+   "kind": "scale",
+   "nota": "12.75",
+   "before": "[\"8.5\",\"prazo\",null,\"2026-12-03T02:03:55.000Z\",false,null,17,20,\"2026/12/02 11:03:55 PM -3 GMT\"]"
+  },
+  {
+   "name": "RAUL PEREIRA SOUTO",
+   "id": "mwwcssqd",
+   "kind": "scale",
+   "nota": "8.25",
+   "before": "[\"5.5\",\"prazo\",null,\"2026-12-03T02:11:06.000Z\",false,null,11,20,\"2026/12/02 11:11:06 PM -3 GMT\"]"
+  },
+  {
+   "name": "DIEGO VICTOR MARQUES",
+   "id": "mwwcssqd",
+   "kind": "scale",
+   "nota": "9.75",
+   "before": "[\"6.5\",\"prazo\",null,\"2026-12-03T02:17:46.000Z\",false,null,13,20,\"2026/12/02 11:17:46 PM -3 GMT\"]"
+  },
+  {
+   "name": "RAFAEL THEODORO TEIXEIRA",
+   "id": "mwwcssqd",
+   "kind": "scale",
+   "nota": "8.25",
+   "before": "[\"5.5\",\"atrasado\",null,\"2026-12-03T04:17:16.000Z\",false,null,11,20,\"2026/12/03 1:17:16 AM -3 GMT\"]"
+  },
+  {
+   "name": "LUCAS GABRIEL FERREIRA MARCELINO",
+   "id": "mwwcssqd",
+   "kind": "scale",
+   "nota": "12.75",
+   "before": "[\"8.5\",\"atrasado\",null,\"2026-12-03T08:50:41.000Z\",false,null,17,20,\"2026/12/03 5:50:41 AM -3 GMT\"]"
+  },
+  {
+   "name": "RAFAEL DA SILVA AMANCIO",
+   "id": "mwwcssqd",
+   "kind": "scale",
+   "nota": "8.25",
+   "before": "[\"5.5\",\"atrasado\",null,\"2026-12-03T12:09:02.000Z\",false,null,11,20,\"2026/12/03 9:09:02 AM -3 GMT\"]"
+  },
+  {
+   "name": "LUIZ MIGUEL PIRES FABRI",
+   "id": "mwwcssqd",
+   "kind": "scale",
+   "nota": "7.5",
+   "before": "[\"5\",\"atrasado\",null,\"2026-12-04T01:27:03.000Z\",false,null,10,20,\"2026/12/03 10:27:03 PM -3 GMT\"]"
+  },
+  {
+   "name": "PAULO HENRIQUE ROSA",
+   "id": "mwwcssqd",
+   "kind": "scale",
+   "nota": "10.5",
+   "before": "[\"7\",\"atrasado\",null,\"2026-12-04T02:29:37.000Z\",false,null,14,20,\"2026/12/03 11:29:37 PM -3 GMT\"]"
+  },
+  {
+   "name": "NICOLAS PADUA BRITO",
+   "id": "mwwcssqd",
+   "kind": "scale",
+   "nota": "10.5",
+   "before": "[\"7\",\"atrasado\",null,\"2026-12-07T21:44:14.000Z\",false,null,14,20,\"2026/12/07 6:44:14 PM -3 GMT\"]"
+  },
+  {
+   "name": "MIGUEL DE SOUZA BRITO BERNARDO",
+   "id": "mwwcssqd",
+   "kind": "scale",
+   "nota": "9.75",
+   "before": "[\"6.5\",\"atrasado\",null,\"2026-12-08T12:31:25.000Z\",false,null,13,20,\"2026/12/08 9:31:25 AM -3 GMT\"]"
+  },
+  {
+   "name": "GABRIEL DA SILVA CORREIA",
+   "id": "mwwct2un",
+   "kind": "scale",
+   "nota": "4.5",
+   "before": "[\"3\",\"prazo\",null,\"2026-11-30T23:43:32.000Z\",false,null,6,20,\"2026/11/30 8:43:32 PM -3 GMT\"]"
+  },
+  {
+   "name": "EMANNUEL SOUZA JULIO",
+   "id": "mwwct2un",
+   "kind": "scale",
+   "nota": "10.5",
+   "before": "[\"7\",\"prazo\",null,\"2026-12-01T16:06:56.000Z\",false,null,14,20,\"2026/12/01 1:06:56 PM -3 GMT\"]"
+  },
+  {
+   "name": "RAFAEL THEODORO TEIXEIRA",
+   "id": "mwwct2un",
+   "kind": "scale",
+   "nota": "15",
+   "before": "[\"10\",\"prazo\",null,\"2026-12-04T02:38:33.000Z\",false,null,20,20,\"2026/12/03 11:38:33 PM -3 GMT\"]"
+  },
+  {
+   "name": "RAYLLER RIQUELME DANTAS",
+   "id": "mwwct2un",
+   "kind": "scale",
+   "nota": "15",
+   "before": "[\"10\",\"prazo\",null,\"2026-12-04T14:22:16.000Z\",false,null,20,20,\"2026/12/04 11:22:16 AM -3 GMT\"]"
+  },
+  {
+   "name": "PAULO HENRIQUE ROSA",
+   "id": "mwwct2un",
+   "kind": "scale",
+   "nota": "10.5",
+   "before": "[\"7\",\"prazo\",null,\"2026-12-05T01:16:11.000Z\",false,null,14,20,\"2026/12/04 10:16:11 PM -3 GMT\"]"
+  },
+  {
+   "name": "NICOLAS HEINZI LOURENCO",
+   "id": "mwwct2un",
+   "kind": "scale",
+   "nota": "15",
+   "before": "[\"10\",\"prazo\",null,\"2026-12-05T01:43:17.000Z\",false,null,20,20,\"2026/12/04 10:43:17 PM -3 GMT\"]"
+  },
+  {
+   "name": "JOAO PEDRO FLAVIO DA SILVA",
+   "id": "mwwct2un",
+   "kind": "scale",
+   "nota": "12.75",
+   "before": "[\"8.5\",\"prazo\",null,\"2026-12-05T02:22:14.000Z\",false,null,17,20,\"2026/12/04 11:22:14 PM -3 GMT\"]"
+  },
+  {
+   "name": "DIEGO VICTOR MARQUES",
+   "id": "mwwct2un",
+   "kind": "scale",
+   "nota": "10.5",
+   "before": "[\"7\",\"prazo\",null,\"2026-12-05T06:40:14.000Z\",false,null,14,20,\"2026/12/05 3:40:14 AM -3 GMT\"]"
+  },
+  {
+   "name": "KAUA DA SILVA DINIZ",
+   "id": "mwwct2un",
+   "kind": "scale",
+   "nota": "15",
+   "before": "[\"10\",\"prazo\",null,\"2026-12-05T10:07:49.000Z\",false,null,20,20,\"2026/12/05 7:07:49 AM -3 GMT\"]"
+  },
+  {
+   "name": "RAFAEL DA SILVA AMANCIO",
+   "id": "mwwct2un",
+   "kind": "scale",
+   "nota": "10.5",
+   "before": "[\"7\",\"prazo\",null,\"2026-12-06T17:02:33.000Z\",false,null,14,20,\"2026/12/06 2:02:33 PM -3 GMT\"]"
+  },
+  {
+   "name": "LUCAS GABRIEL FERREIRA MARCELINO",
+   "id": "mwwct2un",
+   "kind": "scale",
+   "nota": "12.75",
+   "before": "[\"8.5\",\"prazo\",null,\"2026-12-07T22:00:37.000Z\",false,null,17,20,\"2026/12/07 7:00:37 PM -3 GMT\"]"
+  },
+  {
+   "name": "JOAO PEDRO SOARES RAPOSO",
+   "id": "mwwct2un",
+   "kind": "scale",
+   "nota": "12.75",
+   "before": "[\"8.5\",\"prazo\",null,\"2026-12-07T22:06:16.000Z\",false,null,17,20,\"2026/12/07 7:06:16 PM -3 GMT\"]"
+  },
+  {
+   "name": "MIGUEL DE SOUZA BRITO BERNARDO",
+   "id": "mwwct2un",
+   "kind": "scale",
+   "nota": "15",
+   "before": "[\"10\",\"atrasado\",null,\"2026-12-08T12:35:53.000Z\",false,null,20,20,\"2026/12/08 9:35:53 AM -3 GMT\"]"
+  },
+  {
+   "name": "NICOLAS PADUA BRITO",
+   "id": "mwwct2un",
+   "kind": "missing",
+   "nota": "12.75",
+   "status": "prazo",
+   "entregueEm": "2026-12-07T21:46:49.000Z",
+   "score": 17,
+   "max": 20,
+   "before": null
+  },
+  {
+   "name": "GABRIEL DA SILVA CORREIA",
+   "id": "mwwcscjr",
+   "kind": "absent",
+   "before": "[\"\",\"nao\",null,null,true,null,null,null,null]"
+  },
+  {
+   "name": "LUIS GUSTAVO BRENIKER DIAS",
+   "id": "mwwcscjr",
+   "kind": "absent",
+   "before": null
+  },
+  {
+   "name": "GABRIEL DA SILVA CORREIA",
+   "id": "mwwcssqd",
+   "kind": "absent",
+   "before": "[\"\",\"\",null,null,true,null,null,null,null]"
+  },
+  {
+   "name": "LUIS GUSTAVO BRENIKER DIAS",
+   "id": "mwwct2un",
+   "kind": "absent",
+   "before": null
+  },
+  {
+   "name": "LUIZ MIGUEL PIRES FABRI",
+   "id": "mwwct2un",
+   "kind": "absent",
+   "before": null
+  },
+  {
+   "name": "RAUL PEREIRA SOUTO",
+   "id": "mwwct2un",
+   "kind": "absent",
+   "before": null
+  },
+  {
+   "name": "RYAN OLIMPIO BISSONI",
+   "id": "mwwct2un",
+   "kind": "absent",
+   "before": null
+  }
+ ]
+};
+function rsceAuditFingerprint(e){if(!e)return null;return JSON.stringify([e.nota??null,e.status??null,e.acertos??null,e.entregueEm??null,e.statusManual??null,e.gradeScaleMax??null,e.importacao?.pontuacao??null,e.importacao?.maximo??null,e.importacao?.respostaEm??null]);}
+function rsceApplyAuditedRows(data){
+ const report={corrected:0,missing:0,absent:0,unchanged:0,conflicts:[]};
+ for(const row of RSCE_AUDIT_FIX.rows){
+  const activity=data.atividades?.find(a=>a.id===row.id&&a.tipo==='questionario');
+  if(!activity||Number(activity.valor)!==15){report.conflicts.push({name:row.name,id:row.id,reason:'Configuração da avaliação alterada'});continue;}
+  const current=data.alunos?.[row.name]?.[row.id];
+  if(rsceAuditFingerprint(current)!==row.before){report.conflicts.push({name:row.name,id:row.id,reason:'Lançamento alterado após o backup'});continue;}
+  if(row.kind==='absent'&&current?.status==='nao'){report.unchanged++;continue;}
+  data.alunos??={};data.alunos[row.name]??={};const entry=data.alunos[row.name][row.id]??={};
+  if(row.kind==='scale'){entry.nota=row.nota;entry.gradeScaleMax=15;report.corrected++;}
+  else if(row.kind==='missing'){Object.assign(entry,{nota:row.nota,status:row.status,entregueEm:row.entregueEm,statusManual:false,gradeScaleMax:15,importacao:{arquivo:'2024 de RSCE - Avaliação da Aula 05.csv',pontuacao:row.score,maximo:row.max,respostaEm:row.entregueEm}});report.missing++;}
+  else {Object.assign(entry,{nota:'',status:'nao',statusManual:true});delete entry.acertos;report.absent++;}
+ }
+ data._auditedCorrections??={};data._auditedCorrections[RSCE_AUDIT_FIX.key]={...report,at:new Date().toISOString()};return report;
+}
+let rsceAuditBusy=false;
+function rsceEnsureAuditedCorrection(){
+ if(rsceAuditBusy||isProfessorMode()||getActiveClassId()!==RSCE_AUDIT_FIX.classId||state._activeClassDataId!==RSCE_AUDIT_FIX.classId)return;
+ const data=state.notasEad?.[RSCE_AUDIT_FIX.disc];if(!data||data._auditedCorrections?.[RSCE_AUDIT_FIX.key])return;
+ rsceAuditBusy=true;let report;
+ try{if(commitProductivity('correção das notas RSCE conferidas nos ZIPs',()=>{report=rsceApplyAuditedRows(data);})){
+  const total=report.corrected+report.missing+report.absent;
+  showToast(total+' lançamentos RSCE ajustados. Resumos preservados.'+(report.conflicts.length?' '+report.conflicts.length+' registros alterados após o backup foram preservados.':''),!!report.conflicts.length);
+ }}finally{rsceAuditBusy=false;}
+}
+const rsceAuditRenderNotas=renderNotasEad;
+renderNotasEad=function(...args){rsceEnsureAuditedCorrection();return rsceAuditRenderNotas.apply(this,args);};
+rsceEnsureAuditedCorrection();
+if(state.view==='notasead')renderNotasEad();
+
 if(state.view==='ead')epRender();
 </script>
 <div id="plannerStorageStarting" style="position:fixed;inset:0;z-index:99999;background:#f6f8fc;display:grid;place-content:center;text-align:center;font:14px system-ui;color:#355580">Abrindo seus dados locais…</div><script>
