@@ -22152,6 +22152,42 @@ renderNotasEad=function(...args){rsceEnsureAuditedCorrection();return rsceAuditR
 rsceEnsureAuditedCorrection();
 if(state.view==='notasead')renderNotasEad();
 
+// Visualização de consulta para transcrever as notas no portal, sem alterar lançamentos.
+function neadLessonGroups(activities){
+ const groups=new Map();for(const a of activities){const number=String(a.aula||'').match(/\d+/)?.[0],key=number?'Aula '+Number(number):String(a.aula||'Sem aula');if(!groups.has(key))groups.set(key,{label:key,activities:[]});groups.get(key).activities.push(a);}
+ return [...groups.values()];
+}
+function neadLessonResult(group,student){
+ let score=0,max=0,pending=0;
+ for(const a of group.activities){const e=student?.[a.id],limit=neadAtivValorMax(a);max+=limit;
+  if(!e||!['prazo','atrasado','nao'].includes(e.status)||neadQuestionarioSemValor(a)){pending++;continue;}
+  if(e.status==='nao')continue;
+  if(a.tipo!=='resumo'&&(e.nota===''||e.nota==null||!Number.isFinite(Number(e.nota)))){pending++;continue;}
+  score+=(a.tipo==='resumo'?limit:Number(e.nota))*(e.status==='atrasado'?.5:1);
+ }
+ return {score:Math.round(score*10000)/10000,max,pending};
+}
+function neadPortalNumber(value){return Number(value.toFixed(4)).toLocaleString('pt-BR',{maximumFractionDigits:4});}
+let neadLessonMode=localStorage.getItem('planner_ead_lesson_view')!=='activities';
+function neadDecorateLessonView(){
+ const root=document.getElementById('neadNotasView'),disc=document.getElementById('neadDisc').value,table=root?.querySelector('.nead-table');if(!table||!disc)return;
+ root.querySelector('.nead-lesson-toolbar')?.remove();const bar=document.createElement('div');bar.className='nead-lesson-toolbar';bar.style.cssText='display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:10px 0';
+ for(const [mode,label]of [[true,'Notas por aula'],[false,'Lançamentos por atividade']]){const b=document.createElement('button');b.type='button';b.className='btn '+(neadLessonMode===mode?'btn-primary':'btn-outline');b.textContent=label;b.setAttribute('aria-pressed',String(neadLessonMode===mode));b.onclick=()=>{neadLessonMode=mode;localStorage.setItem('planner_ead_lesson_view',mode?'lessons':'activities');renderNotasEad();};bar.append(b);}
+ table.parentElement.before(bar);if(!neadLessonMode)return;
+ const data=getNeadDisc(disc),groups=neadLessonGroups(data.atividades),names=[];
+ const copy=document.createElement('button');copy.type='button';copy.className='btn btn-outline';copy.textContent='Copiar notas para o portal';bar.append(copy);
+ const hint=document.createElement('small');hint.style.color='var(--text2)';hint.textContent='Resumo + questionário · atrasos já descontados · pendências não viram zero.';bar.append(hint);
+ const header=document.createElement('tr'),nameHead=document.createElement('th');nameHead.className='th-l';nameHead.textContent='Aluno';header.append(nameHead);
+ for(const g of groups){const th=document.createElement('th');th.textContent=g.label;const small=document.createElement('small');small.style.cssText='display:block;font-weight:400;margin-top:4px';small.textContent=g.activities.reduce((n,a)=>n+neadAtivValorMax(a),0)+' pts · resumo + atividade';th.append(small);header.append(th);}
+ const totalHead=document.createElement('th');totalHead.textContent='Total';header.append(totalHead);table.tHead.replaceChildren(header);
+ [...table.tBodies[0].rows].forEach((row,index)=>{const name=ALUNOS[index],student=data.alunos[name]||{},nameCell=row.cells[0],values=groups.map(g=>neadLessonResult(g,student));names.push({name,values,row});row.replaceChildren(nameCell);
+  for(const v of [...values,{score:values.reduce((s,v)=>s+v.score,0),max:values.reduce((s,v)=>s+v.max,0),pending:values.reduce((s,v)=>s+v.pending,0)}]){const cell=document.createElement('td');cell.style.cssText='font-weight:600;color:var(--text);background:transparent';cell.textContent=v.pending?'—':neadPortalNumber(v.score);if(!v.pending)cell.style.color=v.score===v.max?'var(--green)':v.score<v.max*.6?'var(--red)':'var(--text)';cell.title=v.pending?v.pending+' lançamento(s) pendente(s). Confira em Lançamentos por atividade.':'Nota para lançar no portal: '+neadPortalNumber(v.score)+' de '+v.max+' pontos';if(v.pending){const note=document.createElement('small');note.style.cssText='display:block;font-weight:400;color:var(--text3)';note.textContent='Pendente';cell.append(note);}row.append(cell);}
+ });
+ copy.onclick=async()=>{const text=[['Aluno',...groups.map(g=>g.label),'Total'].join('\t'),...names.filter(n=>!n.row.hidden).map(n=>[n.name,...n.values.map(v=>v.pending?'':neadPortalNumber(v.score)),n.values.some(v=>v.pending)?'':neadPortalNumber(n.values.reduce((s,v)=>s+v.score,0))].join('\t'))].join('\n');try{await navigator.clipboard.writeText(text);showToast('Notas por aula copiadas. As pendências ficaram em branco.');}catch{const dialog=plannerDialog('neadPortalCopy','Copiar notas por aula','<p>Selecione e copie o texto abaixo.</p><textarea aria-label="Notas por aula" style="width:100%;min-height:260px"></textarea>');dialog.querySelector('textarea').value=text;dialog.querySelector('textarea').select();}};
+}
+const neadLessonOriginalRender=renderNotasEad;renderNotasEad=function(...args){const result=neadLessonOriginalRender.apply(this,args);neadDecorateLessonView();return result;};
+if(state.view==='notasead')renderNotasEad();
+
 if(state.view==='ead')epRender();
 </script>
 <div id="plannerStorageStarting" style="position:fixed;inset:0;z-index:99999;background:#f6f8fc;display:grid;place-content:center;text-align:center;font:14px system-ui;color:#355580">Abrindo seus dados locais…</div><script>
