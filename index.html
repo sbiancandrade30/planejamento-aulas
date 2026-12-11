@@ -22195,7 +22195,7 @@ if(state.view==='notasead')renderNotasEad();
 // Executado somente pela usuária, a partir de um favorito no Portal do Docente.
 function plannerPortalAssistant(){
  'use strict';
- if(location.hostname!=='portaldocente.fiemg.com.br'){alert('Abra a tela de notas no Portal do Docente da FIEMG antes de usar este favorito.');return;}
+ if(location.hostname!=='portaldocente.fiemg.com.br'&&!((location.protocol==='about:'||location.protocol==='blob:')&&Array.from(location.ancestorOrigins||[]).includes('https://portaldocente.fiemg.com.br'))){alert('Abra a tela de notas no Portal do Docente da FIEMG antes de usar este favorito.');return;}
  if(document.getElementById('plannerPortalAssistant'))return;
  const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
  const number=v=>{const s=String(v??'').trim();return s===''?null:Number(s.replace(',','.'));};
@@ -22208,7 +22208,7 @@ function plannerPortalAssistant(){
  let plan=[],signature='',ready=false;
  const invalidate=()=>{ready=false;apply.disabled=true;plan=[];preview.replaceChildren();context.textContent='';status.textContent='Confira a prévia novamente.';};area.oninput=invalidate;check.onchange=()=>apply.disabled=!(ready&&check.checked&&plan.length);
  review.onclick=()=>{invalidate();try{
-  const data=JSON.parse(area.value);if(data.format!=='senai-planner-portal-v1'||!Array.isArray(data.lessons)||!Array.isArray(data.students)||!data.students.length)throw Error('Use os dados do botão Preparar preenchimento do portal no Planner.');
+  const data=JSON.parse(area.value.replace(/^SENAI_PLANNER_V1\s*/,''));if(data.format!=='senai-planner-portal-v1'||!Array.isArray(data.lessons)||!Array.isArray(data.students)||!data.students.length)throw Error('Use os dados do botão Preparar preenchimento do portal no Planner.');
   if(data.lessons.length>30||data.students.length>500)throw Error('Quantidade de registros inválida.');
   const lessonNames=data.lessons.map(a=>norm(a.label));if(new Set(lessonNames).size!==lessonNames.length||data.lessons.some(a=>!/^AULA \d+$/.test(norm(a.label))||!Number.isFinite(a.max)||a.max<=0))throw Error('Confira os títulos e valores das aulas.');
   const names=data.students.map(s=>norm(s.name));if(new Set(names).size!==names.length)throw Error('Há nomes repetidos nos dados. Resolva a duplicidade no Planner.');
@@ -22269,8 +22269,8 @@ function plannerPortalCommaSequence(rows,groups){
  return rows.flatMap(r=>r.values.map(v=>v.score.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}))).join(', ');
 }
 async function plannerCopyPortalSequence(rows,groups){
- try{const text=plannerPortalCommaSequence(rows,groups);let copied=false;try{await navigator.clipboard.writeText(text);copied=true;}catch{}
- const dialog=plannerDialog('plannerPortalSequence','Notas em sequência','<p id="portalSequenceMessage"></p><p>Cinco notas de cada aluno, na ordem exibida no Planner: Aula 1 a Aula 5, depois o próximo aluno. Sem nomes, cabeçalho ou total. Valores formatados com duas casas decimais; os lançamentos originais são preservados.</p><textarea aria-label="Notas separadas por vírgula e espaço" style="width:100%;min-height:140px"></textarea><p>Esse é o formato da sequência mostrada na imagem. A sugestão escura de preenchimento é gerenciada pelo Edge. Copiar este texto não garante que o navegador distribua as notas nos campos. Confira o resultado antes de salvar.</p>');dialog.querySelector('#portalSequenceMessage').textContent=copied?'Sequência copiada.':'Selecione o texto abaixo e pressione Ctrl+C.';const area=dialog.querySelector('textarea');area.value=text;if(!copied){area.focus();area.select();}
+ try{const text=plannerPortalCommaSequence(rows,groups);let copied=false;try{if(navigator.clipboard?.write&&typeof ClipboardItem!=='undefined'){const disc=document.getElementById('neadDisc').value,data=plannerPortalClipboardData(rows,disc,groups);await navigator.clipboard.write([new ClipboardItem({'text/plain':new Blob(['SENAI_PLANNER_V1\n'+JSON.stringify(data.payload)],{type:'text/plain'}),'text/html':new Blob([data.html],{type:'text/html'})})]);}else{const disc=document.getElementById('neadDisc').value,data=plannerPortalClipboardData(rows,disc,groups);await navigator.clipboard.writeText('SENAI_PLANNER_V1\n'+JSON.stringify(data.payload));}copied=true;}catch{}
+ const dialog=plannerDialog('plannerPortalSequence','Notas em sequência','<p id="portalSequenceMessage"></p><p>Cinco notas de cada aluno, na ordem exibida no Planner: Aula 1 a Aula 5, depois o próximo aluno. Sem nomes, cabeçalho ou total. Valores formatados com duas casas decimais; os lançamentos originais são preservados.</p><textarea aria-label="Notas separadas por vírgula e espaço" style="width:100%;min-height:140px"></textarea><p>Com a extensão Planner SENAI instalada: use este botão de cópia, clique no primeiro campo do portal e pressione Ctrl+V. A extensão abrirá uma prévia para conferir e preencher. Sem a extensão, copiar esta sequência não garante a distribuição entre os campos. Não recopie o texto desta caixa: use o botão para manter os dados de identificação dos alunos. Confira o resultado antes de salvar.</p>');dialog.querySelector('#portalSequenceMessage').textContent=copied?'Dados copiados para a extensão. No portal, procure o indicador Planner SENAI 1.1 ativo.':'Selecione o texto abaixo e pressione Ctrl+C.';const area=dialog.querySelector('textarea');area.value=text;if(!copied){area.focus();area.select();}
  }catch(error){showToast(error.message,true);}
 }
 
