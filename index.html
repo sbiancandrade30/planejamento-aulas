@@ -19244,6 +19244,10 @@ dialog[id^=ead] [role=status]{color:#9a3412;font-size:11px}
 
 #quizRescaleDialog{margin:auto;width:min(980px,calc(100vw - 24px));max-height:90dvh;overflow:auto}#quizRescaleDialog>p{font-size:12px;color:#667e9b;line-height:1.5}#quizRescaleDialog>label{font-size:12px}#qrsOld{display:block;font:inherit;padding:8px;border:1px solid #dbe4f0;border-radius:7px;margin-top:5px;width:140px}#qrsActivities{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}#qrsActivities label{display:flex;gap:6px;align-items:center;padding:7px 9px;background:#f3f7fd;border-radius:6px;font-size:12px}#qrsPreview{overflow:auto;max-height:42vh;margin:12px 0}#qrsPreview table{border-collapse:collapse;width:100%;min-width:600px;font-size:12px}#qrsPreview th,#qrsPreview td{text-align:left;padding:8px;border-bottom:1px solid #e1e8f3}#qrsPreview th{position:sticky;top:0;background:#f4f7fc}#quizRescaleButton{font-size:11px;margin:8px 6px;padding:6px 9px}
 
+.classroom-week-checklist{border:1px solid #edd5a6;border-radius:12px;background:#fffaf0;margin:10px 0;padding:10px 14px;color:var(--text)}
+.classroom-week-checklist>summary{font-weight:600;cursor:pointer;color:#835400}.classroom-week-checklist>p{font-size:12px;color:var(--text2);margin:8px 0}
+.classroom-check-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}.classroom-check-item{background:var(--surface,#fff);border:1px solid var(--border,#dce2ec);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:7px;font-size:12px;min-width:0}.classroom-check-item>small{color:var(--text2)}.classroom-check-item label{display:flex;align-items:flex-start;gap:7px}.classroom-check-item input[type=checkbox]{margin-top:2px}.classroom-delivery-fields{display:flex;gap:7px;flex-wrap:wrap}.classroom-delivery-fields input{min-width:0;border:1px solid var(--border,#dce2ec);border-radius:6px;padding:5px;background:white;color:var(--text);font:inherit}.classroom-check-actions{display:flex;gap:6px;flex-wrap:wrap}.classroom-check-actions button{border:1px solid var(--border,#dce2ec);border-radius:6px;padding:5px 8px;background:white;color:#254d85;font:inherit;cursor:pointer}.classroom-check-item.is-done{border-color:#b9dec8}.classroom-date-changed{color:#9b6411!important}.classroom-card-pending{display:block;font-size:10px;color:#98620d;margin-top:7px}
+
 </style><script type="application/x-planner-startup">
 // Acesso às opções de sincronização pelo indicador do cabeçalho.
 function instalarComparacaoPlanner() {
@@ -21391,7 +21395,7 @@ function wfSuggestions(start,end){const classId=getActiveClassId(),rows=[],group
   if(entries.some(r=>r.mod.needPrint&&!r.mod.printed))add('module:'+source.origin+':print','Imprimir'+suffix,wfNextWorkday(date,-1),'imprimir',mod.printWhat||'Conferir materiais e quantidade de cópias.',source);
   if(tags.has('prova')||tags.has('trabalho')){add('module:'+source.origin+':correct','Corrigir'+suffix,wfNextWorkday(date,1),'corrigir','Conferir o trabalho ou prova e registrar o resultado.',source);add('module:'+source.origin+':grades','Lançar notas'+suffix,wfNextWorkday(date,2),'notas','Conferir e lançar as notas no portal.',source);}
  }
- for(const group of epActivityGroups(epRows().filter(r=>r.date>=start&&r.date<=end&&r.status==='planejado'))){add('ead:'+group.rows[0].key+':publish','Publicar no Classroom — '+group.disc+' — Aula '+group.lesson,wfNextWorkday(group.date,-1),'aula',group.title,{kind:'ead',keys:group.rows.map(r=>r.key),disc:group.disc});}
+ if(typeof classroomRequirements!=='function')for(const group of epActivityGroups(epRows().filter(r=>r.date>=start&&r.date<=end&&r.status==='planejado'))){add('ead:'+group.rows[0].key+':publish','Publicar no Classroom — '+group.disc+' — Aula '+group.lesson,wfNextWorkday(group.date,-1),'aula',group.title,{kind:'ead',keys:group.rows.map(r=>r.key),disc:group.disc});}
  for(const [disc,data]of Object.entries(state.notasPres||{}))for(const a of data.avals||[]){if(a.scheduledDate<start||a.scheduledDate>end||!a.scheduledDate)continue;if([...groups.values()].some(g=>g[0].key.slice(0,10)===a.scheduledDate&&g[0].mod.disc===disc&&epNormalize(g[0].mod.title)===epNormalize(a.nome)))continue;const source={kind:'assessment',idSource:a.id,disc};add('assessment:'+disc+':'+a.id+':correct','Corrigir — '+disc+' — '+a.nome,wfNextWorkday(a.scheduledDate,1),'corrigir','Conferir e registrar o resultado da avaliação.',source);add('assessment:'+disc+':'+a.id+':grades','Lançar notas — '+disc+' — '+a.nome,wfNextWorkday(a.scheduledDate,2),'notas','Conferir e lançar as notas no portal.',source);}
  for(const [disc,data]of Object.entries(state.notasEad||{}))for(const a of data.atividades||[]){const date=plannerLocalDateTime(a.prazoEntrega).slice(0,10);if(!date||date<start||date>end)continue;add('ead-assessment:'+disc+':'+a.id,'Conferir '+(a.tipo==='resumo'?'resumo':'questionário')+' — '+disc+' — '+a.aula,wfNextWorkday(date,1),'corrigir','Conferir as entregas e registrar notas e atrasos.',{kind:'assessment',ead:true,idSource:a.id,disc});}
  for(const record of state.afastamentos||[]){if(record.retornoData>=start&&record.retornoData<=end)add('return:'+record.id,'Conferir retorno — '+record.alunoNome,record.retornoData,'administrativo','Conferir o retorno e a documentação. A frequência não é alterada automaticamente.',{kind:'return',idSource:record.id,disc:record.disciplina,student:record.alunoNome});}
@@ -22197,11 +22201,28 @@ const neadLessonOriginalRender=renderNotasEad;renderNotasEad=function(...args){c
 if(state.view==='notasead')renderNotasEad();
 
 
-function plannerPortalCommitField(input,text,expected){
+function plannerPortalResolveRecord(record){
+ const normalize=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();const found=[];
+ for(const table of document.querySelectorAll('table')){
+  if(table.closest?.('#plannerPortalAssistant'))continue;
+  const headers=[...table.querySelectorAll('tr')].filter(r=>[...r.cells].some(c=>normalize(c.textContent)===normalize(record.label)));
+  if(headers.length!==1)continue;const titles=[...headers[0].cells].map(c=>normalize(c.textContent)).filter(t=>/^AULA \d+$/.test(t)),column=titles.indexOf(normalize(record.label));if(column<0)continue;
+  const rows=[...table.querySelectorAll('tr')].filter(r=>[...r.cells].some(c=>normalize(c.textContent)===normalize(record.name)));if(rows.length!==1)continue;
+  const inputs=[...rows[0].querySelectorAll('input')].filter(i=>['text','number','tel',''].includes(i.type)&&i.getClientRects().length);if(inputs.length!==titles.length)continue;
+  found.push({input:inputs[column],row:rows[0],table});
+ }
+ return found.length===1?found[0]:null;
+}
+async function plannerPortalWaitStable(record){
+ const start=Date.now();let since=Date.now(),previous='';while(Date.now()-start<4000){const current=plannerPortalResolveRecord(record);const signature=current?JSON.stringify([...current.table.querySelectorAll('input')].map(i=>[i.value,i.disabled,i.readOnly])):'ausente';if(signature!==previous){previous=signature;since=Date.now();}if(current&&Date.now()-since>=650&&!current.input.disabled&&!current.input.readOnly)return current;await new Promise(resolve=>setTimeout(resolve,100));}return plannerPortalResolveRecord(record);
+}
+
+
+async function plannerPortalCommitField(input,text,expected,locator){
  const token=Date.now().toString(36)+Math.random().toString(36).slice(2);let result;
  try{
-  input.setAttribute('data-planner-commit-request',JSON.stringify({token,text,expected}));input.removeAttribute('data-planner-commit-result');input.dispatchEvent(new Event('planner-senai-commit-v13',{bubbles:true}));
-  const raw=input.getAttribute('data-planner-commit-result');if(raw){const response=JSON.parse(raw);if(response.token===token)result=response;}
+  input.setAttribute('data-planner-commit-request',JSON.stringify({token,text,expected,locator}));input.removeAttribute('data-planner-commit-result');input.dispatchEvent(new Event('planner-senai-commit-v13',{bubbles:true}));
+  let raw=input.getAttribute('data-planner-commit-result');if(raw){let response=JSON.parse(raw);if(response.token===token&&response.pending){const until=Date.now()+2000;do{await new Promise(resolve=>setTimeout(resolve,25));raw=input.getAttribute('data-planner-commit-result');response=raw?JSON.parse(raw):null;}while(response?.pending&&Date.now()<until);if(!response||response.pending)response={token,method:'erro-no-componente',modelConfirmed:false,domConfirmed:false,error:'Tempo de confirmação excedido'};}if(response?.token===token)result=response;}
  }finally{input.removeAttribute('data-planner-commit-request');input.removeAttribute('data-planner-commit-result');}
  if(result)return result;
  input.focus();Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,text);input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));input.blur();
@@ -22248,24 +22269,41 @@ function plannerPortalAssistant(){
   const list=document.createElement('pre');list.style.cssText='white-space:pre-wrap;max-height:260px;overflow:auto;background:#f5f7fb;padding:12px';list.textContent=summaries.join('\n');preview.append(list);status.textContent=plan.length+' campos para preencher ou confirmar · '+identical+' iguais (confirmar edição) · '+occupied+' diferentes já preenchidos (preservados) · '+pending+' pendências · '+missing+' alunos não identificados. Confira os nomes e as colunas abaixo.';signature=area.value;ready=true;apply.disabled=!(check.checked&&plan.length);
  }catch(e){plan=[];status.textContent=e.message;}};
  apply.onclick=async()=>{if(!ready||!check.checked||signature!==area.value)return;apply.disabled=true;
-  if(plan.some(p=>!p.input.isConnected||p.input.value!==p.old||p.input.disabled||p.input.readOnly||![...p.row.cells].some(c=>norm(c.textContent)===norm(p.name)))){status.textContent='A tabela mudou após a prévia. Confira novamente. Nenhum campo foi preenchido.';ready=false;return;}
-  let done=0,failed=0,verified=0;const diagnostics=[];
-  // Um dialog modal impede foco nos campos externos. Durante o registro ele fica não modal.
+
+  const planned=plan.slice();let done=0,failed=0,verified=0,retries=0;const diagnostics=[],confirmedModels=new Set(),conflicts=new Set();
   ready=false;dialog.close();dialog.show();review.disabled=true;check.disabled=true;area.disabled=true;
-  for(const p of plan){
-   if(!dialog.isConnected||!p.input.isConnected||p.input.disabled||p.input.readOnly||p.input.value!==p.old){failed+=plan.length-done-failed;break;}
-   try{
-    const registration=plannerPortalCommitField(p.input,p.target,p.value);diagnostics.push({method:registration.method,modelConfirmed:registration.modelConfirmed,angularDetected:registration.angularDetected,controlFound:registration.controlFound,directives:registration.directives||[],error:registration.error||null});
-    await new Promise(resolve=>setTimeout(resolve,40));
-    if(!p.input.isConnected||number(p.input.value)!==p.value||registration.method==='erro-no-componente'||registration.controlFound&&!registration.modelConfirmed){failed++;}else{done++;if(registration.modelConfirmed)verified++;p.input.style.outline='2px solid #72bfa1';}
-    status.textContent=done+' campos processados…';
-   }catch{failed++;}
-  }
+  const process=async(p,index)=>{
+   for(let attempt=0;attempt<3;attempt++){
+    if(!dialog.isConnected)return false;
+    const current=await plannerPortalWaitStable(p);if(!current||current.input.disabled||current.input.readOnly){if(attempt<2){retries++;continue;}return false;}
+    const input=current.input,raw=input.value,existing=number(raw);
+    if(raw.trim()!==''&&existing!==p.value){conflicts.add(index);return false;}
+    try{
+     const target=input.type==='number'?String(p.value):p.value.toLocaleString('pt-BR',{maximumFractionDigits:4});
+     const registration=await plannerPortalCommitField(input,target,p.value,{name:p.name,label:p.label});diagnostics.push({method:registration.method,modelConfirmed:registration.modelConfirmed,component:registration.component||null,cycleCompleted:!!registration.cycleCompleted,replaced:!!registration.replaced,directives:registration.directives||[],error:registration.error||null});
+     const after=await plannerPortalWaitStable(p);
+     if(after&&number(after.input.value)===p.value&&registration.method!=='erro-no-componente'&&!registration.error&&registration.domConfirmed!==false&&(!registration.controlFound||registration.modelConfirmed)){
+      if(registration.modelConfirmed)confirmedModels.add(index);after.input.style.outline='2px solid #72bfa1';return true;
+     }
+    }catch{diagnostics.push({method:'erro-na-verificacao',modelConfirmed:false});}
+    if(attempt<2)retries++;
+   }
+   return false;
+  };
+  for(let i=0;i<planned.length;i++){await process(planned[i],i);status.textContent=(i+1)+' de '+planned.length+' campos processados. Aguarde a conferência final…';if(!dialog.isConnected)break;}
+  // Respostas tardias podem recriar linhas. Reconfere valores em elementos novos.
+  let pending=[];for(let i=0;i<planned.length;i++){const current=plannerPortalResolveRecord(planned[i]);if(!current||number(current.input.value)!==planned[i].value)pending.push(i);}
+  for(const i of pending){if(!dialog.isConnected)break;retries++;status.textContent='Recuperando campos que não permaneceram preenchidos…';await process(planned[i],i);}
+  await new Promise(resolve=>setTimeout(resolve,800));
+  const missing=[];for(let i=0;i<planned.length;i++){const current=plannerPortalResolveRecord(planned[i]);if(current&&number(current.input.value)===planned[i].value)done++;else missing.push(planned[i].name+' · '+planned[i].label);}
+  failed=planned.length-done;verified=[...confirmedModels].filter(i=>{const current=plannerPortalResolveRecord(planned[i]);return current&&number(current.input.value)===planned[i].value;}).length;
   review.disabled=false;check.disabled=false;area.disabled=false;
-  ready=false;status.textContent=verified+' notas confirmadas no componente · '+(done-verified)+' campos com eventos enviados, sem confirmação do componente · '+failed+' falhas. Confira se o Rendimento foi atualizado antes de usar Salvar. Se continuar precisando clicar nos campos, copie o diagnóstico abaixo.';plan=[];
+  status.textContent=done+' de '+planned.length+' notas conferidas na tabela ao final · '+failed+' não conferidas · '+conflicts.size+' notas diferentes preservadas. Confira o Rendimento antes de salvar.';
+  if(missing.length){const list=document.createElement('p');list.textContent='Não conferidas: '+missing.join('; ');preview.prepend(list);}
+  plan=[];
   let details=dialog.querySelector('.planner-commit-diagnostic');if(!details){details=document.createElement('details');details.className='planner-commit-diagnostic';const summary=document.createElement('summary');summary.textContent='Diagnóstico técnico (sem nomes ou notas)';const output=document.createElement('textarea');output.setAttribute('aria-label','Diagnóstico técnico da extensão');output.readOnly=true;output.style.cssText='display:block;width:100%;min-height:110px';details.append(summary,output);dialog.append(details);}
   const methods={};for(const item of diagnostics){const key=JSON.stringify(item);methods[key]=(methods[key]||0)+1;}
-  details.querySelector('textarea').value=JSON.stringify({extension:'1.3.0',processed:done,modelConfirmed:verified,failed,methods:Object.entries(methods).map(([key,count])=>({...JSON.parse(key),count}))},null,2);
+  details.querySelector('textarea').value=JSON.stringify({extension:'1.6.0',processed:done,modelConfirmed:verified,failed,retries,conflicts:conflicts.size,methods:Object.entries(methods).map(([key,count])=>({...JSON.parse(key),count}))},null,2);
  };
 }
 function plannerPortalPayload(disc){const data=getNeadDisc(disc),groups=neadLessonGroups(data.atividades);return {format:'senai-planner-portal-v1',className:document.getElementById('activeClassSelect')?.selectedOptions[0]?.textContent||getActiveClassId(),discipline:disc,createdAt:new Date().toISOString(),lessons:groups.map(g=>({label:g.label,max:g.activities.reduce((s,a)=>s+neadAtivValorMax(a),0),date:neadLessonDates(g)})),students:ALUNOS.map(name=>({name,values:groups.map(g=>{const result=neadLessonViewResult(g,data.alunos[name]);return result.pending?null:result.score;})}))};}
@@ -22300,9 +22338,58 @@ function plannerPortalCommaSequence(rows,groups){
 }
 async function plannerCopyPortalSequence(rows,groups){
  try{const text=plannerPortalCommaSequence(rows,groups);let copied=false;try{if(navigator.clipboard?.write&&typeof ClipboardItem!=='undefined'){const disc=document.getElementById('neadDisc').value,data=plannerPortalClipboardData(rows,disc,groups);await navigator.clipboard.write([new ClipboardItem({'text/plain':new Blob(['SENAI_PLANNER_V1\n'+JSON.stringify(data.payload)],{type:'text/plain'}),'text/html':new Blob([data.html],{type:'text/html'})})]);}else{const disc=document.getElementById('neadDisc').value,data=plannerPortalClipboardData(rows,disc,groups);await navigator.clipboard.writeText('SENAI_PLANNER_V1\n'+JSON.stringify(data.payload));}copied=true;}catch{}
- const dialog=plannerDialog('plannerPortalSequence','Notas em sequência','<p id="portalSequenceMessage"></p><p>Cinco notas de cada aluno, na ordem exibida no Planner: Aula 1 a Aula 5, depois o próximo aluno. Sem nomes, cabeçalho ou total. Valores formatados com duas casas decimais; os lançamentos originais são preservados.</p><textarea aria-label="Notas separadas por vírgula e espaço" style="width:100%;min-height:140px"></textarea><p>Com a extensão Planner SENAI instalada: use este botão de cópia, clique no primeiro campo do portal e pressione Ctrl+V. A extensão abrirá uma prévia para conferir e preencher. Sem a extensão, copiar esta sequência não garante a distribuição entre os campos. Não recopie o texto desta caixa: use o botão para manter os dados de identificação dos alunos. Confira o resultado antes de salvar.</p>');dialog.querySelector('#portalSequenceMessage').textContent=copied?'Dados copiados para a extensão. No portal, procure o indicador Planner SENAI 1.3 ativo.':'Selecione o texto abaixo e pressione Ctrl+C.';const area=dialog.querySelector('textarea');area.value=text;if(!copied){area.focus();area.select();}
+ const dialog=plannerDialog('plannerPortalSequence','Notas em sequência','<p id="portalSequenceMessage"></p><p>Cinco notas de cada aluno, na ordem exibida no Planner: Aula 1 a Aula 5, depois o próximo aluno. Sem nomes, cabeçalho ou total. Valores formatados com duas casas decimais; os lançamentos originais são preservados.</p><textarea aria-label="Notas separadas por vírgula e espaço" style="width:100%;min-height:140px"></textarea><p>Com a extensão Planner SENAI instalada: use este botão de cópia, clique no primeiro campo do portal e pressione Ctrl+V. A extensão abrirá uma prévia para conferir e preencher. Sem a extensão, copiar esta sequência não garante a distribuição entre os campos. Não recopie o texto desta caixa: use o botão para manter os dados de identificação dos alunos. Confira o resultado antes de salvar.</p>');dialog.querySelector('#portalSequenceMessage').textContent=copied?'Dados copiados para a extensão. No portal, procure o indicador Planner SENAI 1.6 ativo.':'Selecione o texto abaixo e pressione Ctrl+C.';const area=dialog.querySelector('textarea');area.value=text;if(!copied){area.focus();area.select();}
  }catch(error){showToast(error.message,true);}
 }
+
+// Pendências locais do Classroom, vinculadas às aulas EaD; não publica no Classroom.
+function classroomRequirements(rows){
+ const groups=new Map();for(const row of rows){if(row.status==='cancelado'||!row.lesson||!row.disc)continue;const kinds=[];if(['R','S'].includes(row.type))kinds.push('summary');if(['A','LER/A'].includes(row.type))kinds.push('activity');for(const kind of kinds){const id=JSON.stringify([row.disc,String(row.lesson),kind]);if(!groups.has(id))groups.set(id,{id,disc:row.disc,lesson:String(row.lesson),kind,date:row.date,keys:[]});const item=groups.get(id);item.keys.push(row.key);if(row.date>item.date)item.date=row.date;}}
+ return [...groups.values()].sort((a,b)=>a.date.localeCompare(b.date)||a.disc.localeCompare(b.disc,'pt-BR')||Number(a.lesson)-Number(b.lesson)||a.kind.localeCompare(b.kind));
+}
+function classroomTaskId(classId,id){return 'classroom_'+wfId(classId+'|'+id);}
+function classroomReminderDate(date,today){return [today,wfNextWorkday(date,-1)].sort().at(-1);}
+function classroomTaskValues(item,record,today){const due=record.deliveryDate||item.date,time=record.time||'23:59';return {titulo:(item.kind==='summary'?'Classroom: criar envio de foto do resumo e definir prazo':'Classroom: ajustar prazo da atividade já publicada')+' — '+item.disc+' — Aula '+item.lesson,contexto:item.disc,obs:(item.kind==='summary'?'Criar a tarefa “Enviar resumo aula '+item.lesson+'” e solicitar foto legível do resumo. Depois conferir a data de entrega.':'A avaliação já está publicada. Editar somente a data e o horário de entrega, sem criar outra atividade.')+'\nEntrega: '+formatDateKeyPtBr(due)+' às '+time+'.\nPlanejamento: '+formatDateKeyPtBr(item.date)+'.',categoria:getTaskCategories().some(c=>c.id==='aula')?'aula':''};}
+function classroomProjectedTasks(tasks,requirements,classId,today){
+ const next=classClone(tasks||[],[]),live=new Set(requirements.map(r=>r.id));
+ for(const item of requirements){let task=next.find(t=>t.classroom?.classId===classId&&t.classroom.key===item.id);if(!task&&item.date<today)continue;
+  if(!task){task={id:classroomTaskId(classId,item.id),concluida:false,prioridade:'media',hora:'',criadoEm:new Date().toISOString(),data:classroomReminderDate(item.date,today),classroom:{classId,key:item.id,kind:item.kind,disc:item.disc,lesson:item.lesson,plannedDate:item.date,deliveryDate:item.date,time:'23:59',steps:{created:false,due:false}}};next.push(task);}
+  const record=task.classroom;if(record.sourceMissing){task.concluida=!!record.completedBeforeRemoval;delete record.sourceMissing;delete record.completedBeforeRemoval;}
+  if(record.plannedDate!==item.date){record.plannedDate=item.date;record.deliveryDate=item.date;record.steps.due=false;task.concluida=false;delete task.concluidaEm;task.data=classroomReminderDate(item.date,today);record.dateChanged=true;}
+  Object.assign(record,{keys:item.keys.slice(),disc:item.disc,lesson:item.lesson,kind:item.kind});Object.assign(task,classroomTaskValues(item,record,today));
+  task.automation={id:'workflow_'+wfId(classId+'|classroom:'+item.id),classId,kind:'ead',keys:item.keys.slice(),disc:item.disc,classroom:true};
+ }
+ for(const task of next){const record=task.classroom;if(record?.classId===classId&&!live.has(record.key)&&!record.sourceMissing){record.completedBeforeRemoval=!!task.concluida;record.sourceMissing=true;task.concluida=true;}}
+ return next;
+}
+function classroomSyncTasks(){const next=classroomProjectedTasks(state.tarefas,classroomRequirements(epRows()),getActiveClassId(),localDateKey());if(JSON.stringify(next)===JSON.stringify(state.tarefas||[]))return false;state.tarefas=next;return true;}
+let classroomEnsuring=false;
+function classroomEnsureTasks(){if(classroomEnsuring||isProfessorMode())return;const next=classroomProjectedTasks(state.tarefas,classroomRequirements(epRows()),getActiveClassId(),localDateKey());if(JSON.stringify(next)===JSON.stringify(state.tarefas||[]))return;classroomEnsuring=true;try{commitProductivity('pendências do Classroom vinculadas ao planejamento EaD',()=>{state.tarefas=next;});}finally{classroomEnsuring=false;}}
+function classroomUpdateTask(task,change){
+ const classId=getActiveClassId(),signature=JSON.stringify([task.classroom,task.concluida]);if(isProfessorMode())return;
+ if(commitProductivity('conferência do Classroom',()=>{const current=(state.tarefas||[]).find(t=>t.id===task.id);if(classId!==getActiveClassId()||current?.classroom?.classId!==classId||signature!==JSON.stringify([current.classroom,current.concluida]))throw Error('O planejamento ou a pendência mudou. Reabra a conferência.');if(current.concluida)Object.assign(current.classroom.steps,{created:true,due:true});change(current);current.concluida=!!current.classroom.steps.due&&(current.classroom.kind!=='summary'||!!current.classroom.steps.created);if(current.concluida){current.concluidaEm=new Date().toISOString();delete current.classroom.dateChanged;}else delete current.concluidaEm;classroomSyncTasks();})){epRender();renderTasks();renderInicio();}
+}
+function classroomTaskCard(task){
+ const record=task.classroom,card=document.createElement('article');card.className='classroom-check-item';card.classList.toggle('is-done',!!task.concluida);
+ const title=document.createElement('strong');title.textContent=(record.kind==='summary'?'Resumo':'Atividade')+' · Aula '+record.lesson;const disc=document.createElement('small');disc.textContent=record.disc;card.append(title,disc);
+ if(record.dateChanged){const changed=document.createElement('small');changed.className='classroom-date-changed';changed.textContent='Prazo alterado: confira novamente no Classroom.';card.append(changed);}
+ for(const [key,label]of [...(record.kind==='summary'?[['created','Criar tarefa para enviar foto do resumo']]:[]),['due',record.kind==='summary'?'Definir prazo de entrega':'Ajustar prazo da atividade já publicada']]){const line=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=!!task.concluida||!!record.steps[key];check.disabled=isProfessorMode();check.onchange=()=>classroomUpdateTask(task,current=>{current.classroom.steps[key]=check.checked;});line.append(check,document.createTextNode(label));card.append(line);}
+ const fields=document.createElement('div');fields.className='classroom-delivery-fields';const day=document.createElement('input'),time=document.createElement('input');day.type='date';day.value=record.deliveryDate;day.setAttribute('aria-label','Prazo no Classroom · '+record.disc+' · Aula '+record.lesson);time.type='time';time.value=record.time||'23:59';time.setAttribute('aria-label','Horário de entrega no Classroom');day.disabled=time.disabled=isProfessorMode();fields.append(day,time);card.append(fields);
+ const deadline=()=>{if(!epValidDate(day.value)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time.value))return showToast('Confira a data e o horário de entrega.',true);classroomUpdateTask(task,current=>{current.classroom.deliveryDate=day.value;current.classroom.time=time.value;current.classroom.steps.due=false;current.classroom.dateChanged=true;current.concluida=false;});};day.onchange=time.onchange=deadline;
+ const actions=document.createElement('div');actions.className='classroom-check-actions';const open=document.createElement('button');open.type='button';open.textContent='Abrir Classroom';open.onclick=()=>openDiscClassroom(record.disc);actions.append(open);
+ if(record.kind==='summary'){const copy=document.createElement('button');copy.type='button';copy.textContent='Copiar texto do resumo';copy.onclick=async()=>{const text='Enviar resumo aula '+record.lesson+'\n\nEnvie uma foto legível do resumo da Aula '+record.lesson+' da disciplina de '+record.disc+'.\nPrazo: '+formatDateKeyPtBr(record.deliveryDate)+' às '+record.time+'.';try{await navigator.clipboard.writeText(text);showToast('Texto copiado para criar a tarefa no Classroom.');}catch{const dialog=plannerDialog('classroomSummaryText','Texto para o Classroom','<textarea aria-label="Texto do resumo" style="width:100%;min-height:180px"></textarea>');dialog.querySelector('textarea').value=text;dialog.querySelector('textarea').select();}};actions.append(copy);}
+ card.append(actions);return card;
+}
+function classroomRenderChecklist(){
+ const root=document.getElementById('eadPlanningWorkspace');if(!root||epLegacy)return;const wasOpen=root.querySelector('#classroomWeekChecklist')?.open||false;root.querySelector('#classroomWeekChecklist')?.remove();const start=epMonday(epAnchor),end=epShift(start,6),tasks=(state.tarefas||[]).filter(t=>t.classroom?.classId===getActiveClassId()&&!t.classroom.sourceMissing&&t.classroom.plannedDate>=start&&t.classroom.plannedDate<=end&&(!epDiscFilter||t.classroom.disc===epDiscFilter));if(!tasks.length)return;
+ const pending=tasks.filter(t=>!t.concluida),panel=document.createElement('details');panel.id='classroomWeekChecklist';panel.open=wasOpen;panel.className='classroom-week-checklist';const summary=document.createElement('summary');summary.textContent='Classroom · '+(pending.length?pending.length+' pendência(s) nesta semana':'semana conferida')+' · '+pending.filter(t=>t.classroom.kind==='summary').length+' resumos / '+pending.filter(t=>t.classroom.kind==='activity').length+' atividades';panel.append(summary);const note=document.createElement('p');note.textContent='Conferência manual: os lembretes são criados com o planejamento. Marque após ajustar no Classroom. Entrega padrão às 23:59; altere abaixo se precisar.';panel.append(note);const list=document.createElement('div');list.className='classroom-check-grid';tasks.forEach(t=>list.append(classroomTaskCard(t)));panel.append(list);root.querySelector('.ep-toolbar')?.after(panel);
+ root.querySelectorAll('[data-ep-group]').forEach(card=>{let keys;try{keys=JSON.parse(decodeURIComponent(card.dataset.epGroup));}catch{return;}const related=pending.filter(t=>t.classroom.keys.some(k=>keys.includes(k)));if(related.length&&!card.querySelector('.classroom-card-pending')){const badge=document.createElement('span');badge.className='classroom-card-pending';badge.textContent='Classroom pendente';badge.title='Confira a seção Classroom acima do planejamento.';card.append(badge);}});
+}
+const classroomEpMutation=epMutation;epMutation=function(label,apply){return classroomEpMutation(label,()=>{apply();classroomSyncTasks();});};
+const classroomEpRender=epRender;epRender=function(...args){classroomEnsureTasks();const result=classroomEpRender.apply(this,args);classroomRenderChecklist();return result;};
+const classroomHomeRender=renderInicio;renderInicio=function(...args){classroomEnsureTasks();return classroomHomeRender.apply(this,args);};
+// Planejamentos já cadastrados também recebem as pendências; o commit existente inclui backup e desfazer.
+classroomEnsureTasks();if(state.view==='ead')epRender();else if(state.view==='inicio')renderInicio();
 
 if(state.view==='ead')epRender();
 </script>
