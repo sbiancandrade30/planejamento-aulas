@@ -5453,53 +5453,272 @@
 </div>
 
 <script>
-// Lossless, versioned local encoding. Exports and cloud payloads remain ordinary JSON.
-(function(){
- const prefix='SENAI-LZ16:v1:',nativeGet=Storage.prototype.getItem,nativeSet=Storage.prototype.setItem;
- function checksum(bytes){let a=1,b=0;for(let i=0;i<bytes.length;i++){a=(a+bytes[i])%65521;b=(b+a)%65521;}return ((b<<16)|a)>>>0;}
- function encode(text){const bytes=new TextEncoder().encode(text),codes=[];let dictionary=new Map(),next=257,word='';
-  for(const byte of bytes){const char=String.fromCharCode(byte),joined=word+char;if(word===''||dictionary.has(joined)){word=joined;continue;}codes.push(word.length===1?word.charCodeAt(0):dictionary.get(word));if(next<65535)dictionary.set(joined,next++);else{codes.push(256);dictionary=new Map();next=257;}word=char;}
-  if(word)codes.push(word.length===1?word.charCodeAt(0):dictionary.get(word));const packed=new Uint8Array(codes.length*2);codes.forEach((code,i)=>{packed[i*2]=code>>8;packed[i*2+1]=code&255;});let binary='';for(let i=0;i<packed.length;i+=16384)binary+=String.fromCharCode(...packed.subarray(i,i+16384));return prefix+bytes.length+':'+checksum(bytes)+':'+btoa(binary);
- }
- function decode(value){if(typeof value!=='string'||!value.startsWith(prefix))return value;const match=value.slice(prefix.length).match(/^(\d+):(\d+):([A-Za-z0-9+/=]*)$/);if(!match)throw Error('Cópia local compactada inválida. Preserve os dados e use seu backup.');const binary=atob(match[3]);if(binary.length%2)throw Error('Cópia local incompleta.');const parts=[];let dictionary=[],next=257,previous='';
-  for(let i=0;i<binary.length;i+=2){const code=(binary.charCodeAt(i)<<8)|binary.charCodeAt(i+1);if(code===256){dictionary=[];next=257;previous='';continue;}let word=code<256?String.fromCharCode(code):dictionary[code];if(word===undefined&&code===next&&previous)word=previous+previous[0];if(word===undefined)throw Error('Não foi possível ler a cópia local compactada.');parts.push(word);if(previous&&next<65535)dictionary[next++]=previous+word[0];previous=word;}
-  const raw=parts.join('');if(raw.length!==Number(match[1]))throw Error('Tamanho da cópia local inválido.');const bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);if(checksum(bytes)!==Number(match[2]))throw Error('A verificação da cópia local falhou.');return new TextDecoder('utf-8',{fatal:true}).decode(bytes);
- }
- function eligible(key){return key==='planejamento_oficial_preenchido_v7_suspensao_falta_calendario_fix'||key.startsWith('oficial_app_pending_cloud_save')||key==='planner_undo_v1'||key.startsWith('oficial_app_before_')||key.startsWith('planejamento_oficial_preenchido_v7_suspensao_falta_calendario_fix_professor_');}
- Storage.prototype.getItem=function(key){key=String(key);const value=nativeGet.call(this,key);return eligible(key)?decode(value):value;};
- Storage.prototype.setItem=function(key,value){key=String(key);value=String(value);let stored=value;if(eligible(key)&&value.length>12000){const compressed=encode(value);if(compressed.length<value.length)stored=compressed;}try{return nativeSet.call(this,key,stored);}catch(error){
-  if(error.name!=='QuotaExceededError'&&error.name!=='NS_ERROR_DOM_QUOTA_REACHED')throw error;
-  // Re-encode only Planner records. Never remove records or other applications' data.
-  for(let i=0;i<this.length;i++){const other=this.key(i);if(other===key||!eligible(other))continue;const raw=nativeGet.call(this,other);if(!raw||raw.startsWith(prefix)||raw.length<=12000)continue;try{const compressed=encode(raw);if(compressed.length<raw.length)nativeSet.call(this,other,compressed);}catch(_){} }
-  return nativeSet.call(this,key,stored);
- }};
- window.plannerStorageCodec={encode,decode,rawSize:key=>(nativeGet.call(localStorage,key)||'').length};
-})();
-
-
-// IndexedDB fallback for large local copies. Read before the Planner starts.
-(function(){
- const baseGet=Storage.prototype.getItem,baseSet=Storage.prototype.setItem,baseRemove=Storage.prototype.removeItem;
- const keyBase='planejamento_oficial_preenchido_v7_suspensao_falta_calendario_fix',pendingKey='oficial_app_pending_cloud_save_v1';
- const eligible=key=>key===keyBase||key.startsWith(keyBase+'_professor_')||key===pendingKey||key.startsWith('oficial_app_before_');
- let undoSession=baseGet.call(sessionStorage,'planner_undo_session_id');if(!undoSession){undoSession=Date.now().toString(36)+Math.random().toString(36).slice(2);baseSet.call(sessionStorage,'planner_undo_session_id',undoSession);}const undoKey='session:'+undoSession+':planner_undo_v1';
- const memory=new Map(),failures=new Map();let db=null,queue=Promise.resolve(),pending=0;
- const timestamp=value=>{try{return Date.parse(JSON.parse(value)?._syncMeta?.updatedAt||'')||0;}catch(_){return 0;}};
- function transaction(key,value){return new Promise((resolve,reject)=>{let tx;try{tx=db.transaction('records','readwrite');const store=tx.objectStore('records');if(value===null)store.delete(key);else store.put({key,value,savedAt:Date.now()});}catch(e){reject(e);return;}tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error||new Error('Não foi possível gravar a cópia local ampliada.'));});}
- function enqueue(key,value){pending++;queue=queue.catch(()=>{}).then(()=>transaction(key,value)).then(()=>{failures.delete(key);},error=>{failures.set(key,error);throw error;}).finally(()=>{pending--;});queue.catch(()=>{});return queue;}
- const api=window.plannerLargeStorage={get pending(){return pending;},get available(){return !!db;},get error(){return failures.values().next().value||null;},flush:()=>queue.then(()=>{if(failures.size)throw failures.values().next().value;}),ready:null};
- Storage.prototype.getItem=function(key){key=String(key);const record=this===sessionStorage&&key==='planner_undo_v1'?undoKey:key;if((this===localStorage||record===undoKey)&&memory.has(record))return memory.get(record);return baseGet.call(this,key);};
- Storage.prototype.setItem=function(key,value){key=String(key);value=String(value);const record=this===sessionStorage&&key==='planner_undo_v1'?undoKey:key;if(db&&((this===localStorage&&eligible(key))||record===undoKey)){memory.set(record,value);enqueue(record,value);return;}return baseSet.call(this,key,value);};
- Storage.prototype.removeItem=function(key){key=String(key);const result=baseRemove.call(this,key),record=this===sessionStorage&&key==='planner_undo_v1'?undoKey:key;if((this===localStorage&&eligible(key))||record===undoKey){memory.delete(record);if(db)enqueue(record,null);}return result;};
- api.ready=new Promise((resolve,reject)=>{let settled=false;const finish=error=>{if(settled)return;settled=true;clearTimeout(timer);error?reject(error):resolve();};const timer=setTimeout(()=>finish(new Error('O armazenamento local demorou para responder.')),15000);let request;try{request=indexedDB.open('senai_planner_large_local_v1',1);}catch(error){finish(error);return;}request.onupgradeneeded=()=>request.result.createObjectStore('records',{keyPath:'key'});request.onerror=()=>finish(request.error||new Error('Não foi possível abrir o armazenamento local.'));request.onsuccess=()=>{db=request.result;db.onversionchange=()=>{db.close();db=null;};if(settled)return;const tx=db.transaction('records','readonly'),read=tx.objectStore('records').getAll();read.onsuccess=()=>{if(settled)return;for(const record of read.result){if(record.key===undoKey){memory.set(undoKey,record.value);continue;}if(!eligible(record.key)||typeof record.value!=='string')continue;const local=baseGet.call(localStorage,record.key);if(local===null||timestamp(record.value)>=timestamp(local))memory.set(record.key,record.value);}finish();};read.onerror=()=>finish(read.error||new Error('Não foi possível ler o armazenamento local.'));};});
- window.addEventListener('beforeunload',event=>{if(pending){event.preventDefault();event.returnValue='';}});
-})();
-
+(function(root){
+  'use strict';
+  const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+  const normalize=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toUpperCase();
+  const dateKey=date=>[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
+  function dates(start,end){
+    for(const key of [start,end]){const date=new Date(key+'T12:00:00');if(!/^\d{4}-\d{2}-\d{2}$/.test(key)||!Number.isFinite(+date)||dateKey(date)!==key)throw Error('Informe datas válidas.');}
+    if(end<start||(+new Date(end+'T12:00:00')-new Date(start+'T12:00:00'))/86400000>92)throw Error('Escolha um período de até 93 dias.');
+    const result=[];for(let day=new Date(start+'T12:00:00');dateKey(day)<=end;day.setDate(day.getDate()+1))if(day.getDay()>0&&day.getDay()<6)result.push(dateKey(day));
+    if(!result.length)throw Error('O período não contém dias úteis.');return result;
+  }
+  const formatDate=key=>String(key).split('-').reverse().join('/');
+  const labels={presente:'Presente',falta:'Falta integral',parcial:'Falta parcial',pendente:'Aguardando chamada',sem_aula:'Sem aula'};
+  const docLabels={frequencia:'Justificada na frequência',nao_informada:'Não informada',informada:'Justificativa informada',aguardando:'Aguardando documento',apresentado:'Documento apresentado'};
+  const eventLabels={atraso:'Atraso',saida:'Saída antecipada',justificativa:'Justificativa'};
+  function confirmed(entry){return !!entry?.confirmedAt&&entry.confirmedSignature===JSON.stringify(entry.alunos||{});}
+  function build(input){
+    const days=dates(input.start,input.end),excluded=new Set(input.excluded||[]),records=input.records||[],students=input.students||[];
+    if(days.every(date=>excluded.has(date)))throw Error('Mantenha ao menos um dia de aula no período.');
+    if(new Set(students.map(student=>normalize(student.name))).size!==students.length)throw Error('Há nomes de aprendizes duplicados. Confira o cadastro antes de gerar o relatório.');
+    const summary={students:students.length,absentStudents:0,absences:0,justified:0,late:0,early:0,pendingCells:0};
+    const result={version:1,company:'ARTVAC',className:String(input.className||''),start:input.start,end:input.end,generatedAt:input.now||new Date().toISOString(),pointSentAt:input.pointSentAt||'',days,summary,students:[]};
+    result.students=students.map(student=>{
+      const name=String(student.name||''),key=normalize(name);
+      const cells=days.map(date=>{
+        if(excluded.has(date))return {date,status:'sem_aula',absent:0,justified:0,expected:0,justification:'nao_informada',events:[]};
+        const count=Number(input.counts?.[date])||6;
+        if(!Number.isInteger(count)||count<1||count>8)throw Error('Quantidade de módulos inválida para '+formatDate(date)+'.');
+        const entries=Object.entries(input.freq||{}).filter(([,byDate])=>byDate?.[date]).map(([disc,byDate])=>({disc,entry:byDate[date]}));
+        const statuses=[],usedRows=new Set();
+        for(let index=1;index<=count;index++){
+          const planned=input.modules?.[date+'_'+index]?.disc;
+          const sources=planned&&entries.some(source=>source.disc===planned)?entries.filter(source=>source.disc===planned):entries;
+          const values=sources.map(source=>{
+            if(!confirmed(source.entry))return '';
+            const row=Object.entries(source.entry.alunos||{}).find(([nome])=>normalize(nome)===key)?.[1];
+            if(row)usedRows.add(row);
+            if(input.effectiveAbsences?.[date]?.includes(student.id)&&row?.mods?.[index-1]!=='CJ')return '';
+            return ['P','CJ','SJ'].includes(row?.mods?.[index-1])?row.mods[index-1]:'';
+          });
+          statuses.push(values.length&&values.every(value=>value&&value===values[0])?values[0]:'');
+        }
+        const absent=statuses.filter(status=>status==='CJ'||status==='SJ').length,justified=statuses.filter(status=>status==='CJ').length;
+        const pending=statuses.some(status=>!status),status=pending?'pendente':absent===count?'falta':absent?'parcial':'presente';
+        const notes=records.filter(record=>record.studentId===student.id&&record.date===date);
+        const events=notes.map(record=>({type:record.type,time:record.time||'',justification:record.justification||'nao_informada',document:record.document||'',note:record.note||''}));
+        if(!notes.some(record=>record.type==='justificativa')){
+          const seenDocuments=new Set();
+          usedRows.forEach(row=>{
+            const status=row.docStatus||(row.docData?'apresentado':'nao_informado');
+            if(!['aguardando','apresentado','dispensado'].includes(status))return;
+            const document={atestado:'atestado',declaracao:'declaracao'}[row.afastamentoTipo]||'',signature=status+'_'+document;
+            if(seenDocuments.has(signature))return;seenDocuments.add(signature);
+            events.push({type:'justificativa',time:'',justification:status==='dispensado'?'informada':status,document,note:status==='dispensado'?'Documento dispensado.':''});
+          });
+        }
+        const justification=events.filter(record=>record.type==='justificativa').at(-1)?.justification||(absent&&justified===absent?'frequencia':'nao_informada');
+        if(pending)summary.pendingCells++;
+        if(!pending&&absent){summary.absences++;if(justified===absent)summary.justified++;}
+        summary.late+=events.filter(event=>event.type==='atraso').length;
+        summary.early+=events.filter(event=>event.type==='saida').length;
+        return {date,status,absent:pending?0:absent,justified:pending?0:justified,expected:count,justification,events};
+      });
+      if(cells.some(cell=>cell.status==='falta'||cell.status==='parcial'))summary.absentStudents++;
+      return {name,days:cells};
+    });
+    result.ready=!!students.length&&!summary.pendingCells;
+    return result;
+  }
+  function render(report){
+    const h=escape,summary=report.summary;
+    return `<section class="av-report${report.days.length>10?' av-long-period':''}"><header class="av-report-head"><div><span class="av-eyebrow">ARTVAC · Acompanhamento dos aprendizes</span><h2>${h(report.className)}</h2><p>${h(formatDate(report.start))} a ${h(formatDate(report.end))}</p></div><span class="av-state">${report.ready?'Período conferido':'Prévia · registros incompletos'}</span></header>
+      <div class="av-kpis">${[[summary.absentStudents,'Aprendizes com faltas'],[summary.justified,'Faltas justificadas · aluno/dia'],[summary.late,'Atrasos'],[summary.early,'Saídas antecipadas']].map(([value,label])=>`<div><strong>${h(value)}</strong><span>${label}</span></div>`).join('')}</div>
+      ${summary.pendingCells?`<p class="av-warning">${summary.pendingCells} registros de aluno/dia aguardam chamada completa e confirmada. Eles não foram considerados presença nem ausência.</p>`:''}
+      <div class="av-table-wrap av-attendance-grid"><table class="av-table"><thead><tr><th>Aprendiz</th>${report.days.map(date=>`<th>${h(new Date(date+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'short'}))}<br>${h(formatDate(date).slice(0,5))}</th>`).join('')}</tr></thead><tbody>${report.students.map(student=>`<tr><th>${h(student.name)}</th>${student.days.map(cell=>`<td><span class="av-status av-${h(cell.status)}">${labels[cell.status]||'Não informado'}</span>${cell.events.filter(event=>event.type!=='justificativa').map(event=>`<small>${eventLabels[event.type]||'Registro'} ${h(event.time)}</small>`).join('')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <h3>Ocorrências no período</h3><div class="av-table-wrap"><table class="av-table av-details"><thead><tr><th>Aprendiz</th><th>Data</th><th>Ocorrência</th><th>Justificativa / informação destinada à empresa</th></tr></thead><tbody>${occurrenceRows(report).map(row=>`<tr><td>${h(row.name)}</td><td>${h(formatDate(row.date))}</td><td>${h(row.label)}</td><td>${h(row.justification)}</td></tr>`).join('')||'<tr><td colspan="4">Nenhuma ocorrência registrada nos dias com chamada confirmada.</td></tr>'}</tbody></table></div>
+      <p class="av-foot">${report.pointSentAt?'Folhas de ponto enviadas em '+h(formatDate(report.pointSentAt))+'.':'Envio das folhas de ponto não registrado.'} Atualizado em ${h(new Date(report.publishedAt||report.generatedAt).toLocaleString('pt-BR'))}.</p></section>`;
+  }
+  function occurrenceRows(report){
+    const rows=[];
+    report.students.forEach(student=>student.days.forEach(cell=>{
+      if(cell.status==='falta'||cell.status==='parcial')rows.push({name:student.name,date:cell.date,label:labels[cell.status]+' · '+cell.absent+'/'+cell.expected+' módulos',justification:docLabels[cell.justification]||'Não informada'});
+      cell.events.forEach(event=>rows.push({name:student.name,date:cell.date,label:(eventLabels[event.type]||'Informação')+(event.time?' · '+event.time:''),justification:[docLabels[event.justification]||'',{atestado:'Atestado',declaracao:'Declaração de comparecimento',acompanhamento:'Declaração de acompanhamento',escola:'Declaração da escola',autoescola:'Declaração da autoescola',outro:'Outro documento'}[event.document]||'',event.note].filter(Boolean).join(' · ')}));
+    }));return rows;
+  }
+  function message(report,url){
+    const rows=occurrenceRows(report);
+    return `Olá! Segue o acompanhamento dos aprendizes da turma ${report.className}, de ${formatDate(report.start)} a ${formatDate(report.end)}.\n\n`+
+      (report.ready?'':`PRÉVIA: há ${report.summary.pendingCells} registros de aluno/dia aguardando conferência.\n\n`)+
+      (rows.length?rows.map(row=>`${row.name} — ${formatDate(row.date)}: ${row.label}. ${row.justification}.`).join('\n'):'Nenhuma ocorrência registrada nos dias com chamada confirmada.')+
+      (report.pointSentAt?'\n\nFolhas de ponto enviadas em '+formatDate(report.pointSentAt)+'.':'')+(url?'\n\nConsultar dashboard: '+url:'');
+  }
+  const printStyle=`@page{size:A4 landscape;margin:8mm}*{box-sizing:border-box}body{margin:0;color:#172334;font:11px/1.4 Arial,sans-serif}.av-report-head{display:flex;justify-content:space-between;gap:16px;border-bottom:2px solid #164194;padding-bottom:12px}.av-report h2{font-size:19px;margin:4px 0}.av-report h3{font-size:13px;margin:18px 0 8px}.av-report p{margin:4px 0}.av-eyebrow,.av-foot{font-size:10px;color:#546275}.av-state{font-size:10px}.av-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:12px 0;border-bottom:1px solid #dbe2e9;margin-bottom:14px}.av-kpis strong{font-size:22px;display:block}.av-kpis span{font-size:10px}.av-warning{border-left:3px solid #b67a10;padding:8px;background:#fff5dc}.av-table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:10px}.av-table th,.av-table td{border:1px solid #dbe2e9;padding:6px;text-align:left;vertical-align:top;overflow-wrap:anywhere}.av-table th{background:#f3f6fa}.av-table small{display:block;font-size:9px}.av-status{font-size:9px}.av-status:before{content:' ';display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:4px;print-color-adjust:exact;-webkit-print-color-adjust:exact}.av-presente{color:#26734b}.av-falta{color:#af3039}.av-parcial{color:#956512}.av-pendente,.av-sem_aula{color:#697586}.av-foot{margin-top:16px!important}.av-long-period .av-attendance-grid{display:none}thead{display:table-header-group}tr,.av-report-head,.av-kpis{break-inside:avoid}`;
+  root.ArtvacReport={build,render,message,dates,escape,formatDate,confirmed,printStyle};
+  if(typeof module!=='undefined')module.exports=root.ArtvacReport;
+})(typeof window!=='undefined'?window:globalThis);
 
 
 </script>
-<script src="artvac-report.js"></script>
-<script src="artvac-planner.js"></script>
+<script>
+'use strict';
+let artvacDraft=null,artvacOwner='',artvacPublishing=false;
+let artvacTransientLinks={},artvacTransientChannels={};
+function artvacData(){return state.classData[getActiveClassId()];}
+function artvacLocal(key,fallback){try{return JSON.parse(localStorage.getItem(key))||fallback;}catch(_){return fallback;}}
+function artvacConfig(){return artvacLocal('artvac_service_v1',null);}
+function artvacLinkMap(){return Object.fromEntries(Object.entries({...artvacLocal('artvac_links_v1',{}),...artvacTransientLinks}).filter(([,value])=>value));}
+function artvacChannelMap(){return {...artvacLocal('artvac_channels_v1',{}),...artvacTransientChannels};}
+function artvacStore(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true;}catch(_){return false;}}
+function finishArtvacOperation(){artvacPublishing=false;const button=document.getElementById('avPublish');if(button)button.disabled=!artvacDraft?.report.ready||!artvacConfig();}
+function artvacEndpointValid(value){return /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(value)&&value!==APPS_SCRIPT_URL;}
+function openArtvacReport(){
+  if(isProfessorMode())return;
+  artvacOwner=getActiveClassId();artvacDraft=null;
+  let overlay=document.getElementById('artvacOverlay');
+  if(!overlay){overlay=document.createElement('div');overlay.id='artvacOverlay';overlay.className='modal-overlay';overlay.addEventListener('click',event=>{if(event.target===overlay)closeArtvacReport();});overlay.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();closeArtvacReport();}if(event.key!=='Tab')return;const nodes=[...overlay.querySelectorAll('button,input,select,textarea,summary,a[href]')].filter(node=>!node.disabled&&node.getClientRects().length),first=nodes[0],last=nodes.at(-1);if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}});document.body.appendChild(overlay);}
+  const dates=getWeekDates(state.weekOffset),h=ArtvacReport.escape;
+  overlay.innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="artvacTitle" style="width:1150px;max-width:97vw;max-height:94vh;display:flex;flex-direction:column"><div class="modal-head" style="flex-shrink:0"><h2 id="artvacTitle">Relatório ARTVAC</h2><button class="btn btn-outline" aria-label="Fechar" onclick="closeArtvacReport()">×</button></div>
+    <div class="modal-body" style="overflow:auto;min-height:0"><div class="av-range-controls"><label class="form-group">De<input class="form-input" id="avStart" type="date" value="${localDateKey(dates[0])}"></label><label class="form-group">Até<input class="form-input" id="avEnd" type="date" value="${localDateKey(dates[dates.length - 1])}"></label><button class="btn btn-outline" onclick="artvacSetWeek()">Semana atual</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px"><button class="btn btn-primary" onclick="renderArtvacPreview()">Gerar prévia</button><button class="btn btn-outline" onclick="openArtvacRecord()">Registrar atraso, saída ou justificativa</button><button class="btn btn-outline" onclick="openArtvacSettings()">Configurar publicação</button></div>
+    <details style="margin-bottom:16px"><summary>Dias de aula e folhas de ponto</summary><div id="avDateOptions" style="padding:12px 0"></div><label class="form-group" style="display:block">Folhas de ponto enviadas em<input class="form-input" type="date" id="avPointSent"></label><button class="btn btn-outline" onclick="saveArtvacPeriod()">Salvar informações do período</button></details>
+    <div id="avServiceStatus" style="font-size:12px;margin:8px 0"></div><div id="avReportContent"></div><details style="margin-top:18px"><summary>Registros destinados à empresa</summary><div id="avRecordList"></div></details>
+    <details style="margin-top:18px"><summary>Publicação deste período</summary><div id="avPublicationStatus" style="padding:10px 0"></div><button class="btn btn-outline" onclick="withdrawArtvacPublication()">Retirar publicação deste período</button> <button class="btn btn-outline" onclick="rotateArtvacLink()">Trocar link de acesso da turma</button></details></div>
+    <div class="modal-foot" style="display:flex;gap:8px;flex-wrap:wrap;flex-shrink:0"><button class="btn btn-outline" onclick="printArtvacReport()">Imprimir / salvar PDF</button><button class="btn btn-outline" onclick="copyArtvacText()">Copiar texto para WhatsApp</button><button class="btn btn-primary" id="avPublish" onclick="publishArtvacReport()">Publicar para a ARTVAC</button></div></div>`;
+  overlay.classList.add('open');
+  overlay.querySelector('.modal-body').addEventListener('input',()=>{artvacDraft=null;document.getElementById('avPublish').disabled=true;});
+  ['avStart','avEnd'].forEach(id=>document.getElementById(id).addEventListener('change',()=>{loadArtvacPeriod();renderArtvacPreview();}));
+  loadArtvacPeriod();renderArtvacPreview();setTimeout(()=>document.getElementById('avStart')?.focus(),0);
+}
+function closeArtvacReport(){if(artvacPublishing)return showToast('Aguarde a confirmação da publicação.',true);document.getElementById('artvacOverlay')?.classList.remove('open');artvacDraft=null;document.getElementById('artvacReportBtn')?.focus();}
+function assertArtvacOwner(){if(artvacOwner!==getActiveClassId())throw Error('A turma mudou. Feche o relatório e abra novamente.');}
+function artvacRange(){return {start:document.getElementById('avStart').value,end:document.getElementById('avEnd').value};}
+function artvacPeriodKey(){const {start,end}=artvacRange();return start+'_'+end;}
+function artvacStudents(){return (state.alunos||[]).filter(student=>student.turmaId===getActiveClassId()).map(student=>({id:student.id,name:student.nome}));}
+function artvacSetWeek(){const dates=getWeekDates(0);document.getElementById('avStart').value=localDateKey(dates[0]);document.getElementById('avEnd').value=localDateKey(dates[dates.length - 1]);loadArtvacPeriod();renderArtvacPreview();}
+function loadArtvacPeriod(){
+  try{
+    assertArtvacOwner();const {start,end}=artvacRange(),saved=artvacData().artvacPeriods?.[artvacPeriodKey()]||{},h=ArtvacReport.escape;
+    document.getElementById('avDateOptions').innerHTML=ArtvacReport.dates(start,end).map(date=>`<label style="display:inline-block;margin:0 14px 8px 0"><input type="checkbox" name="avIncludedDate" value="${date}" ${saved.excluded?.includes(date)?'':'checked'}> ${h(ArtvacReport.formatDate(date))}</label>`).join('');
+    document.getElementById('avPointSent').value=saved.pointSentAt||'';
+  }catch(error){showToast(error.message,true);}
+}
+function saveArtvacPeriod(){
+  try{
+    assertArtvacOwner();const {start,end}=artvacRange();ArtvacReport.dates(start,end);const pointSentAt=document.getElementById('avPointSent').value;
+    if(pointSentAt)chatImportDate(pointSentAt);
+    const excluded=[...document.querySelectorAll('[name="avIncludedDate"]:not(:checked)')].map(input=>input.value);
+    if(commitProductivity('informações do período ARTVAC',()=>{const data=artvacData();data.artvacPeriods={...(data.artvacPeriods||{}),[artvacPeriodKey()]:{excluded,pointSentAt}};})){renderArtvacPreview();showToast('Informações do período salvas.');}
+  }catch(error){showToast(error.message,true);}
+}
+function renderArtvacPreview(){
+  const button=document.getElementById('avPublish');button.disabled=true;artvacDraft=null;
+  try{
+    assertArtvacOwner();const {start,end}=artvacRange(),days=ArtvacReport.dates(start,end);
+    const students=artvacStudents(),effectiveAbsences=Object.fromEntries(days.map(date=>[date,students.filter(student=>getAfastamentoOcorrenciaParaFrequencia(date,student.name)).map(student=>student.id)]));
+    const input={className:getActiveClass().nome,start,end,students,effectiveAbsences,modules:state.modules,freq:state.freq,records:artvacData().artvacRecords||[],excluded:[...document.querySelectorAll('[name="avIncludedDate"]:not(:checked)')].map(item=>item.value),counts:Object.fromEntries(days.map(date=>[date,getFreqModuleCount(date)])),pointSentAt:document.getElementById('avPointSent').value};
+    const report=ArtvacReport.build(input);
+    artvacDraft={report,fingerprint:plannerDataFingerprint(state),classId:getActiveClassId()};
+    document.getElementById('avReportContent').innerHTML=ArtvacReport.render(report);
+    const configured=!!artvacConfig();
+    document.getElementById('avServiceStatus').textContent=configured?'Serviço de publicação configurado neste navegador.':'Publicação por link ainda não configurada. PDF e texto para WhatsApp estão disponíveis.';
+    button.disabled=!configured||!report.ready||artvacPublishing;
+    button.textContent=days.length===5&&new Date(start+'T12:00:00').getDay()===1?'Publicar semana para a ARTVAC':'Publicar período para a ARTVAC';
+    const records=artvacData().artvacRecords||[],h=ArtvacReport.escape;
+    document.getElementById('avRecordList').innerHTML=records.filter(record=>record.date>=start&&record.date<=end).map(record=>`<div style="display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)"><span style="flex:1">${h(artvacStudents().find(student=>student.id===record.studentId)?.name||'Aprendiz')} · ${h(ArtvacReport.formatDate(record.date))} · ${h({atraso:'Atraso',saida:'Saída antecipada',justificativa:'Justificativa'}[record.type])} ${h(record.time||'')}</span><button class="btn btn-outline" data-av-remove="${h(record.id)}">Excluir</button></div>`).join('')||'<p>Nenhum registro adicional neste período.</p>';
+    document.querySelectorAll('[data-av-remove]').forEach(node=>node.addEventListener('click',()=>deleteArtvacRecord(node.dataset.avRemove)));
+    const saved=artvacLinkMap()[artvacOwner+'_'+artvacPeriodKey()];
+    const channel=artvacChannelMap()[artvacOwner];
+    document.getElementById('avPublicationStatus').innerHTML=(saved?`<p>Última publicação confirmada em ${h(new Date(saved.publishedAt).toLocaleString('pt-BR'))}.</p>`:'<p>Nenhuma publicação confirmada neste navegador para este período.</p>')+((saved||channel)?'<button class="btn btn-outline" onclick="copyArtvacPublishedLink()">Copiar link de consulta da turma</button>':'');
+  }catch(error){document.getElementById('avReportContent').textContent=error.message;}
+}
+function checkedArtvacDraft(){assertArtvacOwner();if(!artvacDraft||artvacDraft.classId!==getActiveClassId()||artvacDraft.fingerprint!==plannerDataFingerprint(state))throw Error('Gere uma nova prévia antes de continuar.');return artvacDraft.report;}
+async function copyArtvacText(){try{await navigator.clipboard.writeText(ArtvacReport.message(checkedArtvacDraft()));showToast('Texto copiado. Confira antes de enviar.');}catch(error){showToast(error.message,true);}}
+function printArtvacReport(){
+  try{
+    const report=checkedArtvacDraft(),popup=window.open('','_blank');if(!popup)throw Error('Permita a abertura da janela de impressão.');
+    popup.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Relatório ARTVAC</title><style>${ArtvacReport.printStyle}</style></head><body>${ArtvacReport.render(report)}</body></html>`);popup.document.close();
+    popup.onload=()=>{popup.focus();popup.print();};
+  }catch(error){showToast(error.message,true);}
+}
+function openArtvacRecord(){
+  try{
+    assertArtvacOwner();const students=artvacStudents();if(!students.length)throw Error('Cadastre os alunos desta turma primeiro.');
+    const {start}=artvacRange();
+    productivityOverlay('Registro destinado à ARTVAC',productivitySelect('avStudent','Aprendiz',students.map(student=>[student.id,student.name]))+
+      `<label class="form-group">Data<input class="form-input" id="avRecordDate" type="date" value="${start}"></label>`+
+      productivitySelect('avType','Ocorrência',[['atraso','Atraso'],['saida','Saída antecipada'],['justificativa','Justificativa / documento']])+
+      `<label class="form-group">Horário (atraso ou saída)<input class="form-input" type="time" id="avTime"></label>`+
+      productivitySelect('avJustification','Situação da justificativa',[['nao_informada','Não informada'],['informada','Justificativa informada'],['aguardando','Aguardando documento'],['apresentado','Documento apresentado']])+
+      productivitySelect('avDocument','Tipo de documento',[['','Não especificado'],['atestado','Atestado'],['declaracao','Declaração'],['outro','Outro documento']])+
+      `<label class="form-group">Observação para a empresa (sem dados médicos)<textarea class="form-input" maxlength="240" id="avExternalNote"></textarea></label>`,'<button class="btn btn-primary" onclick="saveArtvacRecord()">Salvar registro</button>');
+  }catch(error){showToast(error.message,true);}
+}
+function saveArtvacRecord(){
+  try{
+    assertArtvacOwner();assertProductivityClass();const studentId=document.getElementById('avStudent').value,date=chatImportDate(document.getElementById('avRecordDate').value),type=document.getElementById('avType').value,time=document.getElementById('avTime').value;
+    if(!artvacStudents().some(student=>student.id===studentId))throw Error('Aprendiz não encontrado nesta turma.');
+    const range=artvacRange();if(date<range.start||date>range.end||![1,2,3,4,5].includes(new Date(date+'T12:00:00').getDay()))throw Error('Escolha um dia útil dentro do período do relatório.');
+    if(![...document.querySelectorAll('[name="avIncludedDate"]:checked')].some(input=>input.value===date))throw Error('Este dia está marcado como sem aula. Confira os dias de aula antes de registrar a ocorrência.');
+    if(!['atraso','saida','justificativa'].includes(type))throw Error('Tipo de ocorrência inválido.');
+    if(type!=='justificativa'&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))throw Error('Informe o horário da entrada ou saída.');
+    const record={id:crypto.randomUUID(),studentId,date,type,time:type==='justificativa'?'':time,justification:document.getElementById('avJustification').value,document:document.getElementById('avDocument').value,note:document.getElementById('avExternalNote').value.trim()};
+    if((artvacData().artvacRecords||[]).some(item=>item.studentId===studentId&&item.date===date&&item.type===type&&item.time===record.time))throw Error('Este registro já existe. Exclua o anterior para corrigi-lo.');
+    if(commitProductivity('registro para a ARTVAC',()=>{const data=artvacData();data.artvacRecords=[...(data.artvacRecords||[]),record];})){closeProductivity();renderArtvacPreview();showToast('Registro salvo, sem alterar a chamada.');}
+  }catch(error){showToast(error.message,true);}
+}
+function deleteArtvacRecord(id){try{assertArtvacOwner();if(confirm('Excluir este registro destinado à ARTVAC?')&&commitProductivity('exclusão de registro ARTVAC',()=>{artvacData().artvacRecords=(artvacData().artvacRecords||[]).filter(record=>record.id!==id);})){renderArtvacPreview();}}catch(error){showToast(error.message,true);}}
+function openArtvacSettings(){
+  const config=artvacConfig()||{},h=ArtvacReport.escape;
+  productivityOverlay('Configurar publicação ARTVAC',`<p style="margin-bottom:14px">O link exige o serviço separado de publicação. A chave de publicação fica apenas neste navegador; não é incluída no relatório nem enviada à ARTVAC.</p><label class="form-group">URL do serviço ARTVAC<input class="form-input" id="avEndpoint" type="url" value="${h(config.endpoint||'')}"></label><label class="form-group">Chave de publicação<input class="form-input" id="avSecret" type="password" autocomplete="off" value="${h(config.secret||'')}"></label><a href="ARTVAC-INSTALACAO.md" target="_blank" rel="noopener">Instruções da configuração inicial</a>`,'<button class="btn btn-primary" id="avSaveConfig" onclick="saveArtvacSettings()">Verificar e salvar</button>');
+}
+async function artvacCall(config,body){
+  if(!artvacEndpointValid(config?.endpoint))throw Error('Use a URL /exec do serviço ARTVAC separado, não a sincronização do Planner.');
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+  try{
+    const healthResponse=await fetch(config.endpoint+'?action=health&t='+Date.now(),{signal:controller.signal,cache:'no-store'});
+    if(!healthResponse.ok)throw Error('Serviço ARTVAC indisponível.');
+    const health=await healthResponse.json();
+    if(!health.ok||health.service!=='artvac-v1')throw Error('Este endereço não é o serviço ARTVAC. Nenhuma chave ou relatório foi enviado.');
+    const response=await fetch(config.endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,secret:config.secret}),signal:controller.signal,redirect:'follow',cache:'no-store'});
+    if(!response.ok)throw Error('Serviço indisponível.');const result=await response.json();if(!result.ok||result.service!=='artvac-v1')throw Error(result.error==='unauthorized'?'Chave de publicação inválida.':'O serviço não confirmou a operação.');return result;
+  }finally{clearTimeout(timer);}
+}
+async function saveArtvacSettings(){
+  const button=document.getElementById('avSaveConfig');button.disabled=true;
+  try{
+    assertArtvacOwner();assertProductivityClass();const config={endpoint:document.getElementById('avEndpoint').value.trim(),secret:document.getElementById('avSecret').value.trim()};
+    await artvacCall(config,{action:'check'});localStorage.setItem('artvac_service_v1',JSON.stringify(config));closeProductivity();renderArtvacPreview();showToast('Serviço verificado. A chave não será compartilhada.');
+  }catch(error){showToast('Configuração não confirmada: '+error.message,true);}finally{button.disabled=false;}
+}
+async function publishArtvacReport(){
+  if(artvacPublishing)return;
+  try{
+    const report=checkedArtvacDraft();if(!report.ready)throw Error('Confirme todas as chamadas do período antes de publicar.');const config=artvacConfig();if(!config)throw Error('Configure o serviço de publicação primeiro.');
+    const classId=artvacOwner,periodKey=artvacPeriodKey();
+    if(!confirm('Publicar os nomes, frequência e registros externos deste período? Qualquer pessoa com o link poderá consultar. Notas, observações internas e documentos anexados não serão enviados.'))return;
+    artvacPublishing=true;document.getElementById('avPublish').disabled=true;
+    const result=await artvacCall(config,{action:'publish',classId,report});
+    if(!/^[a-f0-9]{64}$/.test(result.token||''))throw Error('O serviço não retornou um link válido.');
+    const url='https://sbiancandrade30.github.io/planejamento-aulas/artvac.html#'+new URLSearchParams({endpoint:config.endpoint,token:result.token}).toString();
+    artvacTransientLinks[classId+'_'+periodKey]={url,classId,publishedAt:result.publishedAt};artvacTransientChannels[classId]={url};
+    const persisted=artvacStore('artvac_links_v1',artvacLinkMap())&&artvacStore('artvac_channels_v1',artvacChannelMap());
+    artvacPublishing=false;renderArtvacPreview();showToast(persisted?'Publicação confirmada. O link está em Publicação deste período.':'Publicação confirmada. O histórico local não pôde ser salvo; copie o link antes de fechar esta aba.');
+  }catch(error){showToast('Publicação não confirmada: '+error.message,true);}finally{finishArtvacOperation();}
+}
+async function copyArtvacPublishedLink(){try{assertArtvacOwner();const saved=artvacLinkMap()[artvacOwner+'_'+artvacPeriodKey()]||artvacChannelMap()[artvacOwner];if(!saved)throw Error('Nenhum link confirmado neste navegador.');await navigator.clipboard.writeText(saved.url);showToast('Link de consulta copiado.');}catch(error){showToast(error.message,true);}}
+async function withdrawArtvacPublication(){
+  if(artvacPublishing)return;
+  try{assertArtvacOwner();if(!artvacConfig())throw Error('Configure o serviço primeiro.');const classId=artvacOwner,range=artvacRange(),periodKey=artvacPeriodKey();if(!confirm('Retirar este período do acesso da ARTVAC? Os registros do Planner serão mantidos.'))return;artvacPublishing=true;await artvacCall(artvacConfig(),{action:'withdraw',classId,...range});artvacTransientLinks[classId+'_'+periodKey]=null;const persisted=artvacStore('artvac_links_v1',artvacLinkMap());renderArtvacPreview();showToast(persisted?'Publicação retirada.':'Publicação retirada; o histórico local não pôde ser atualizado.');}catch(error){showToast('Retirada não confirmada: '+error.message,true);}finally{finishArtvacOperation();}
+}
+async function rotateArtvacLink(){
+  if(artvacPublishing)return;
+  try{
+    assertArtvacOwner();const config=artvacConfig();if(!config)throw Error('Configure o serviço primeiro.');const classId=artvacOwner;
+    if(!confirm('Invalidar o link antigo da turma inteira? Depois envie o novo link à ARTVAC.'))return;
+    artvacPublishing=true;const result=await artvacCall(config,{action:'rotate',classId});if(!/^[a-f0-9]{64}$/.test(result.token||''))throw Error('Link não confirmado.');
+    const url='https://sbiancandrade30.github.io/planejamento-aulas/artvac.html#'+new URLSearchParams({endpoint:config.endpoint,token:result.token}).toString();
+    artvacTransientChannels[classId]={url};
+    Object.entries(artvacLinkMap()).forEach(([key,value])=>{if(value.classId===classId||key.slice(0,-22)===classId)artvacTransientLinks[key]={...value,url};});
+    const persisted=artvacStore('artvac_channels_v1',artvacChannelMap())&&artvacStore('artvac_links_v1',artvacLinkMap());
+    renderArtvacPreview();showToast(persisted?'Link anterior invalidado. Copie o link atualizado.':'Link anterior invalidado. Copie o novo link antes de fechar esta aba; o histórico local não pôde ser salvo.');
+  }catch(error){showToast('Troca de link não confirmada: '+error.message,true);}finally{finishArtvacOperation();}
+}
+
+
+</script>
 <script>
 (function installFrequencyImages(global) {
   'use strict';
@@ -19248,6 +19467,8 @@ dialog[id^=ead] [role=status]{color:#9a3412;font-size:11px}
 .classroom-week-checklist>summary{font-weight:600;cursor:pointer;color:#835400}.classroom-week-checklist>p{font-size:12px;color:var(--text2);margin:8px 0}
 .classroom-check-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}.classroom-check-item{background:var(--surface,#fff);border:1px solid var(--border,#dce2ec);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:7px;font-size:12px;min-width:0}.classroom-check-item>small{color:var(--text2)}.classroom-check-item label{display:flex;align-items:flex-start;gap:7px}.classroom-check-item input[type=checkbox]{margin-top:2px}.classroom-delivery-fields{display:flex;gap:7px;flex-wrap:wrap}.classroom-delivery-fields input{min-width:0;border:1px solid var(--border,#dce2ec);border-radius:6px;padding:5px;background:white;color:var(--text);font:inherit}.classroom-check-actions{display:flex;gap:6px;flex-wrap:wrap}.classroom-check-actions button{border:1px solid var(--border,#dce2ec);border-radius:6px;padding:5px 8px;background:white;color:#254d85;font:inherit;cursor:pointer}.classroom-check-item.is-done{border-color:#b9dec8}.classroom-date-changed{color:#9b6411!important}.classroom-card-pending{display:block;font-size:10px;color:#98620d;margin-top:7px}
 
+.fdoc-fields{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}.fdoc-fields select,.fdoc-fields input{max-width:100%;border:1px solid var(--border,#dce2ec);border-radius:7px;padding:7px;background:white;color:var(--text);font:inherit}.fdoc-fields label{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:12px}.fdoc-card{border:1px solid var(--border,#dce2ec);border-radius:10px;padding:12px;margin:10px 0}.fdoc-card>small{display:block;color:var(--text2)}
+
 </style><script type="application/x-planner-startup">
 // Acesso às opções de sincronização pelo indicador do cabeçalho.
 function instalarComparacaoPlanner() {
@@ -22392,6 +22613,55 @@ const classroomEpRender=epRender;epRender=function(...args){classroomRememberPan
 const classroomHomeRender=renderInicio;renderInicio=function(...args){classroomEnsureTasks();return classroomHomeRender.apply(this,args);};
 // Planejamentos já cadastrados também recebem as pendências; o commit existente inclui backup e desfazer.
 classroomEnsureTasks();if(state.view==='ead')epRender();else if(state.view==='inicio')renderInicio();
+
+const FDOC_TYPES={atestado:'Atestado',declaracao:'Declaração de comparecimento',acompanhamento:'Declaração de acompanhamento',escola:'Declaração da escola',autoescola:'Declaração da autoescola',outro:'Outro documento'};
+function fdocNormalize(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toUpperCase();}
+function fdocType(row){const id=row.documentType||(['atestado','declaracao'].includes(row.afastamentoTipo)?row.afastamentoTipo:'');return id==='outro'?(row.documentTypeOther||FDOC_TYPES.outro):FDOC_TYPES[id]||'';}
+function fdocStatus(row){return getFreqDocumentStatus(row);}
+function fdocPendingRows(freq){const map=new Map();for(const [disc,dates]of Object.entries(freq||{}))for(const [date,entry]of Object.entries(dates||{}))for(const [name,row]of Object.entries(entry.alunos||{})){if(fdocStatus(row)!=='aguardando')continue;const key=JSON.stringify([name,date]);if(!map.has(key))map.set(key,{key,name,date,refs:[],types:[],followUp:''});const item=map.get(key);item.refs.push({disc,date,name});const type=fdocType(row);if(type&&!item.types.includes(type))item.types.push(type);if(row.documentFollowUpDate&&(!item.followUp||row.documentFollowUpDate<item.followUp))item.followUp=row.documentFollowUpDate;}
+ return [...map.values()].sort((a,b)=>(a.followUp||a.date).localeCompare(b.followUp||b.date)||a.name.localeCompare(b.name,'pt-BR'));}
+function fdocProjectedTasks(tasks,pending,classId){const next=classClone(tasks||[],[]),keys=new Set(pending.map(r=>r.key));for(const item of pending){let task=next.find(t=>t.documentFollowUp?.classId===classId&&t.documentFollowUp.key===item.key);if(!task){task={id:'document_'+wfId(classId+'|'+item.key),prioridade:'media',hora:'',concluida:false,criadoEm:new Date().toISOString(),data:item.followUp||wfNextWorkday(item.date,1),documentFollowUp:{classId,key:item.key}};next.push(task);}if(task.documentFollowUp.resolved){delete task.documentFollowUp.resolved;task.concluida=false;delete task.concluidaEm;}if(item.followUp)task.data=item.followUp;task.titulo='Conferir entrega de documento — '+item.name;task.contexto=(getOccurrenceClasses().find(c=>c.id===classId)?.nome||classId)+' · '+formatDateKeyPtBr(item.date);task.categoria=getTaskCategories().some(c=>c.id==='administrativo')?'administrativo':'';task.obs='Aguardando '+(item.types.join(' / ')||'documento (tipo a definir)')+' referente a '+formatDateKeyPtBr(item.date)+'.\nConfira o recebimento na Frequência → Documentos pendentes. Concluir esta tarefa não registra automaticamente o recebimento.';task.documentFollowUp.refs=item.refs;}
+ for(const task of next)if(task.documentFollowUp?.classId===classId&&!keys.has(task.documentFollowUp.key)){task.documentFollowUp.resolved=true;task.concluida=true;}
+ return next;}
+let fdocEnsuring=false;
+function fdocEnsureTasks(){if(fdocEnsuring||isProfessorMode())return;const next=fdocProjectedTasks(state.tarefas,fdocPendingRows(state.freq),getActiveClassId());if(JSON.stringify(next)===JSON.stringify(state.tarefas||[]))return;fdocEnsuring=true;try{commitProductivity('lembretes de documentos pendentes',()=>{state.tarefas=next;});}finally{fdocEnsuring=false;}}
+function fdocUpdate(ref,fields){if(isProfessorMode()||ref.classId&&ref.classId!==getActiveClassId())return;const allowed=['documentType','documentTypeOther','documentFollowUpDate','docStatus'];if(Object.keys(fields).some(k=>!allowed.includes(k)))return;if(fields.documentType&&!FDOC_TYPES[fields.documentType])return;if(fields.documentFollowUpDate&&!epValidDate(fields.documentFollowUpDate))return;if(fields.docStatus&&!['nao_informado','aguardando','apresentado','dispensado'].includes(fields.docStatus))return;
+ if(commitProductivity('acompanhamento do documento da frequência',()=>{const entry=state.freq?.[ref.disc]?.[ref.date],row=entry?.alunos?.[ref.name];if(!row)throw Error('A chamada mudou. Reabra o registro.');const confirmed=isFreqCallConfirmed(entry);Object.assign(row,fields);row.documentUpdatedAt=new Date().toISOString();if(confirmed)entry.confirmedSignature=JSON.stringify(entry.alunos);state.tarefas=fdocProjectedTasks(state.tarefas,fdocPendingRows(state.freq),getActiveClassId());})){renderFreq();renderInicio();if(document.getElementById('frequencyDocuments')?.open)fdocFillPanel(document.getElementById('frequencyDocuments'));}}
+function fdocControls(ref,row){const box=document.createElement('div');box.className='fdoc-fields';const select=document.createElement('select');select.setAttribute('aria-label','Tipo de documento de '+ref.name);select.add(new Option('Tipo de documento a definir',''));for(const [id,label]of Object.entries(FDOC_TYPES))select.add(new Option(label,id));select.value=row.documentType||(['atestado','declaracao'].includes(row.afastamentoTipo)?row.afastamentoTipo:'');select.disabled=isProfessorMode();select.onchange=()=>fdocUpdate(ref,{documentType:select.value,...(fdocStatus(row)==='nao_informado'&&select.value?{docStatus:'aguardando'}:{})});box.append(select);
+ if(select.value==='outro'){const other=document.createElement('input');other.placeholder='Qual documento?';other.value=row.documentTypeOther||'';other.maxLength=120;other.setAttribute('aria-label','Descrição do documento');other.onchange=()=>fdocUpdate(ref,{documentTypeOther:other.value.trim()});box.append(other);}
+ const label=document.createElement('label');label.textContent='Lembrar de cobrar em';const date=document.createElement('input');date.type='date';date.value=row.documentFollowUpDate||wfNextWorkday(ref.date,1);date.onchange=()=>fdocUpdate(ref,{documentFollowUpDate:date.value});date.disabled=isProfessorMode();label.append(date);box.append(label);return box;}
+function fdocDecorateDetails(){const dialog=document.getElementById('freqStudentDetails'),context=typeof freqCompactContext==='undefined'?null:freqCompactContext;if(!dialog?.open||!context)return;dialog.querySelector('.fdoc-detail-section')?.remove();const row=state.freq?.[context.disc]?.[context.date]?.alunos?.[context.name];if(!row)return;const section=document.createElement('section');section.className='fdoc-detail-section';const title=document.createElement('h3');title.textContent='Acompanhar documento';section.append(title,fdocControls({...context,classId:getActiveClassId()},row));dialog.querySelector('.freq-detail-fields').append(section);}
+function fdocFillPanel(dialog){const classId=getActiveClassId();const body=dialog.querySelector('.fdoc-panel-body');body.replaceChildren();const pending=fdocPendingRows(state.freq);if(!pending.length){body.textContent='Nenhum documento aguardando entrega.';return;}for(const item of pending){const card=document.createElement('article');card.className='fdoc-card';const title=document.createElement('strong');title.textContent=item.name+' · '+formatDateKeyPtBr(item.date);const type=document.createElement('p');type.textContent='Aguardando: '+(item.types.join(' / ')||'tipo de documento a definir');card.append(title,type);for(const ref of item.refs){const row=state.freq[ref.disc][ref.date].alunos[ref.name],disc=document.createElement('small');disc.textContent=ref.disc;card.append(disc,fdocControls({...ref,classId},row));const receive=document.createElement('button');receive.type='button';receive.className='btn btn-outline';receive.textContent='Marcar documento recebido';receive.onclick=()=>fdocUpdate({...ref,classId},{docStatus:'apresentado'});card.append(receive);}body.append(card);}}
+function openFrequencyDocuments(){const dialog=plannerDialog('frequencyDocuments','Documentos pendentes','<p>Confira o tipo de documento e a data para cobrar. Marque como recebido somente depois de conferir a entrega. Anexos continuam disponíveis nos detalhes da frequência.</p><div class="fdoc-panel-body"></div>');fdocFillPanel(dialog);}
+function fdocInstallButton(){const pending=fdocPendingRows(state.freq),head=document.querySelector('#viewFrequencia .freq-control-top')||document.querySelector('.freq-control-top');if(head){let button=document.getElementById('frequencyDocumentsButton');if(!button){button=document.createElement('button');button.id='frequencyDocumentsButton';button.type='button';button.className='btn btn-outline';button.onclick=openFrequencyDocuments;head.append(button);}button.textContent='Documentos pendentes · '+pending.length;button.hidden=isProfessorMode();}const home=document.querySelector('#inicioContent .hu-heading');if(home&&!isProfessorMode()){let button=home.querySelector('#homeDocumentsButton');if(!button){button=document.createElement('button');button.id='homeDocumentsButton';button.type='button';button.className='btn btn-outline';button.onclick=openFrequencyDocuments;home.append(button);}button.textContent='Documentos pendentes · '+pending.length;}}
+const fdocRenderFreq=renderFreq;renderFreq=function(...args){fdocEnsureTasks();const result=fdocRenderFreq.apply(this,args);fdocDecorateDetails();fdocInstallButton();return result;};
+const fdocOpenDetails=openCompactFrequencyDetails;openCompactFrequencyDetails=function(...args){const result=fdocOpenDetails.apply(this,args);fdocDecorateDetails();return result;};
+const fdocHomeRender=renderInicio;renderInicio=function(...args){fdocEnsureTasks();const result=fdocHomeRender.apply(this,args);fdocInstallButton();return result;};
+
+function artvacFrequencyDaySources(report,student,cell,input){
+ const normalize=fdocNormalize,used=new Set(),absentSlots=[],count=cell.expected||0;
+ const entries=Object.entries(input.freq||{}).filter(([,dates])=>dates?.[cell.date]).map(([disc,dates])=>({disc,entry:dates[cell.date]}));
+ for(let i=1;i<=count;i++){const planned=input.modules?.[cell.date+'_'+i]?.disc,sources=planned&&entries.some(s=>s.disc===planned)?entries.filter(s=>s.disc===planned):entries;const found=sources.filter(s=>ArtvacReport.confirmed(s.entry)).map(s=>Object.entries(s.entry.alunos||{}).find(([name])=>normalize(name)===normalize(student.name))?.[1]).filter(Boolean);const statuses=found.map(r=>r.mods?.[i-1]);if(found.length===sources.length&&statuses.length&&statuses.every(s=>s&&s===statuses[0])&&['CJ','SJ'].includes(statuses[0])){absentSlots.push(i);found.forEach(row=>used.add(row));}}
+ // Justificativas explicitamente registradas continuam disponíveis, sem criar outra linha.
+ return {rows:[...used],slots:absentSlots};
+}
+function artvacAbsenceHours(slots,expected,date,getTime){if(slots.length===expected&&expected)return 'Ausência o dia todo';const ranges=[];for(const slot of slots){const time=String(getTime(date,slot)||'').match(/(\d{2}:\d{2})\s*[-–]\s*(\d{2}:\d{2})/);if(!time)return 'Ausência nos módulos '+slots.join(', ')+' (horários não disponíveis)';const prior=ranges.at(-1);if(prior&&prior.end===time[1])prior.end=time[2];else ranges.push({start:time[1],end:time[2]});}return ranges.length?'Ausência '+ranges.map(r=>'das '+r.start+' às '+r.end).join(' e '):'Ausência (horários a conferir)';}
+function artvacWhatsAppText(report,input){const lines=[],unique=values=>[...new Set(values.map(v=>String(v||'').replace(/\s+/g,' ').trim()).filter(Boolean))];
+ for(const student of report.students)for(const cell of student.days){if(cell.status==='sem_aula')continue;const absence=['falta','parcial'].includes(cell.status),events=cell.events||[],other=events.filter(e=>e.type!=='justificativa');if(!absence&&!events.length)continue;
+ const source=artvacFrequencyDaySources(report,student,cell,input),labels=[];if(absence)labels.push(artvacAbsenceHours(source.slots,cell.expected,cell.date,input.getTime));for(const event of other)labels.push((event.type==='atraso'?'Atraso: chegada':event.type==='saida'?'Saída antecipada':'Ocorrência')+(event.time?' às '+event.time:''));if(!labels.length)labels.push('Justificativa registrada');
+ const reasons=unique([...source.rows.map(r=>r.obs&&r.obs!==r._freqAutoObs?r.obs:''),...events.map(e=>e.note).filter(note=>note!=='Documento dispensado.')]);
+ const documentParts=unique([...source.rows.map(row=>{const status=fdocStatus(row),type=fdocType(row),label={aguardando:'Aguardando documento',apresentado:'Documento apresentado',dispensado:'Documento dispensado',nao_informado:'Documento não informado'}[status];return status==='nao_informado'&&!type?'':label+(type?' — '+type:'');}),...events.filter(e=>e.type==='justificativa').map(e=>{const status={aguardando:'Aguardando documento',apresentado:'Documento apresentado',informada:e.note==='Documento dispensado.'?'Documento dispensado':'Justificativa informada',nao_informada:''}[e.justification]||'',type=FDOC_TYPES[e.document]||'';return status+(type?' — '+type:'');})]);
+ // O status da frequência é a referência atual, evitando repetir o mesmo documento do registro adicional.
+ const documents=source.rows.some(r=>['aguardando','apresentado','dispensado'].includes(fdocStatus(r)))?unique(source.rows.map(row=>{const status=fdocStatus(row),type=fdocType(row);return ({aguardando:'Aguardando documento',apresentado:'Documento apresentado',dispensado:'Documento dispensado'}[status]||'')+(type?' — '+type:'');})):documentParts;
+ const body=[unique(labels).join(' · '),reasons.length?'Justificativa: '+reasons.join(' / '):absence&&cell.absent>0&&cell.justified===cell.absent?'Justificativa registrada, sem descrição':absence?'Justificativa não informada':'',documents.join(' / ')].filter(Boolean).map(s=>s.replace(/[.\s]+$/,'')).join('. ');lines.push(student.name+' — '+formatDateKeyPtBr(cell.date)+': '+body+'.');
+ }
+ return 'Olá! Segue o acompanhamento dos aprendizes da turma '+report.className+', de '+formatDateKeyPtBr(report.start)+' a '+formatDateKeyPtBr(report.end)+'.\n\n'+(!report.ready?'PRÉVIA: há '+report.summary.pendingCells+' registros de aluno/dia aguardando conferência.\n\n':'')+(lines.length?lines.join('\n'):'Nenhuma ocorrência registrada nos dias com chamada confirmada.')+(report.pointSentAt?'\n\nFolhas de ponto enviadas em '+formatDateKeyPtBr(report.pointSentAt)+'.':'');
+}
+copyArtvacText=async function(){try{const report=checkedArtvacDraft(),text=artvacWhatsAppText(report,{freq:state.freq,modules:state.modules,getTime:getPresencialModuleTime});await navigator.clipboard.writeText(text);showToast('Texto copiado com as justificativas da frequência. Confira antes de enviar.');}catch(error){showToast(error.message,true);}};
+const documentReportPreview=renderArtvacPreview;renderArtvacPreview=function(...args){const result=documentReportPreview.apply(this,args),foot=document.querySelector('#artvacOverlay .modal-foot');if(foot&&!foot.querySelector('.av-document-followup')){const button=document.createElement('button');button.type='button';button.className='btn btn-outline av-document-followup';button.textContent='Documentos pendentes';button.onclick=openFrequencyDocuments;foot.append(button);}return result;};
+fdocEnsureTasks();if(state.view==='frequencia')renderFreq();else if(state.view==='inicio')renderInicio();
+
+const documentArtvacRecord=openArtvacRecord;openArtvacRecord=function(...args){const result=documentArtvacRecord.apply(this,args),select=document.getElementById('avDocument');if(select)for(const [id,label]of Object.entries(FDOC_TYPES))if(![...select.options].some(o=>o.value===id))select.add(new Option(label,id));return result;};
 
 if(state.view==='ead')epRender();
 </script>
