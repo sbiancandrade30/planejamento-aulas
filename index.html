@@ -19515,6 +19515,19 @@ dialog[id^=ead] [role=status]{color:#9a3412;font-size:11px}
 
 .fdoc-fields{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}.fdoc-fields select,.fdoc-fields input{max-width:100%;border:1px solid var(--border,#dce2ec);border-radius:7px;padding:7px;background:white;color:var(--text);font:inherit}.fdoc-fields label{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:12px}.fdoc-card{border:1px solid var(--border,#dce2ec);border-radius:10px;padding:12px;margin:10px 0}.fdoc-card>small{display:block;color:var(--text2)}
 
+#plannerSidebarToggle{display:inline-flex;align-items:center;justify-content:center;flex:0 0 34px;width:34px;height:34px;padding:0;border:1px solid #ffffff55;border-radius:8px;background:#ffffff12;color:white;cursor:pointer}
+#plannerSidebarToggle:hover{background:#ffffff28}#plannerSidebarToggle:focus-visible{outline:2px solid white;outline-offset:3px}
+.planner-sidebar-collapsed .app-body>.sidebar{display:none!important}
+.planner-sidebar-collapsed .app-body>.main{flex:1 1 100%;width:100%;min-width:0;margin-left:0!important}
+#plannerSidebarBackdrop{display:none;position:fixed;inset:var(--planner-sidebar-top,58px) 0 0;z-index:300;border:0;padding:0;margin:0;border-radius:0;background:rgba(20,34,57,.22);cursor:pointer}
+#plannerSidebarBackdrop[hidden]{display:none!important}
+@media(max-width:1024px){
+ .app-body>.sidebar{position:fixed!important;top:var(--planner-sidebar-top,58px)!important;bottom:0!important;left:0!important;width:min(260px,calc(100vw - 44px))!important;min-width:0!important;height:auto!important;margin:0!important;padding:12px!important;overflow-y:auto!important;overflow-x:hidden!important;z-index:301!important;background:var(--surface,#fff)!important;box-shadow:10px 0 30px #14223924!important}
+ .app-body>.main{width:100%;min-width:0;flex:1 1 100%;margin-left:0!important}
+ .planner-sidebar-overlay-open #plannerSidebarBackdrop{display:block}
+}
+@media print{#plannerSidebarToggle,#plannerSidebarBackdrop{display:none!important}}
+
 </style><script type="application/x-planner-startup">
 // Acesso às opções de sincronização pelo indicador do cabeçalho.
 function instalarComparacaoPlanner() {
@@ -22577,7 +22590,7 @@ function plannerPortalAssistant(){
   plan=[];
   let details=dialog.querySelector('.planner-commit-diagnostic');if(!details){details=document.createElement('details');details.className='planner-commit-diagnostic';const summary=document.createElement('summary');summary.textContent='Diagnóstico técnico (sem nomes ou notas)';const output=document.createElement('textarea');output.setAttribute('aria-label','Diagnóstico técnico da extensão');output.readOnly=true;output.style.cssText='display:block;width:100%;min-height:110px';details.append(summary,output);dialog.append(details);}
   const methods={};for(const item of diagnostics){const key=JSON.stringify(item);methods[key]=(methods[key]||0)+1;}
-  details.querySelector('textarea').value=JSON.stringify({extension:'1.6.0',processed:done,modelConfirmed:verified,failed,retries,conflicts:conflicts.size,methods:Object.entries(methods).map(([key,count])=>({...JSON.parse(key),count}))},null,2);
+  details.querySelector('textarea').value=JSON.stringify({extension:'1.7.0',processed:done,modelConfirmed:verified,failed,retries,conflicts:conflicts.size,methods:Object.entries(methods).map(([key,count])=>({...JSON.parse(key),count}))},null,2);
  };
 }
 function plannerPortalPayload(disc){const data=getNeadDisc(disc),groups=neadLessonGroups(data.atividades);return {format:'senai-planner-portal-v1',className:document.getElementById('activeClassSelect')?.selectedOptions[0]?.textContent||getActiveClassId(),discipline:disc,createdAt:new Date().toISOString(),lessons:groups.map(g=>({label:g.label,max:g.activities.reduce((s,a)=>s+neadAtivValorMax(a),0),date:neadLessonDates(g)})),students:ALUNOS.map(name=>({name,values:groups.map(g=>{const result=neadLessonViewResult(g,data.alunos[name]);return result.pending?null:result.score;})}))};}
@@ -22589,7 +22602,7 @@ const portalSetupRender=renderNotasEad;renderNotasEad=function(...args){const re
 if(state.view==='notasead')renderNotasEad();
 
 function plannerPortalClipboardData(rows,disc,groups){
- if(groups.length!==5||groups.some((g,i)=>g.label!=='Aula '+(i+1)))throw Error('Esta cópia exige exatamente Aula 1 a Aula 5, nessa ordem.');
+ if(!groups.length||groups.length>30||groups.some(g=>!/^Aula \d+$/.test(g.label))||new Set(groups.map(g=>g.label)).size!==groups.length)throw Error('Confira as aulas configuradas nesta disciplina.');
  if(!rows.length)throw Error('Não há alunos na visualização atual.');
  const payload=plannerPortalPayload(disc);payload.students=rows.map(r=>({name:r.name,values:r.values.map(v=>v.pending?null:v.score)}));
  const text=rows.map(r=>r.values.map(v=>v.pending?'':Number(v.score).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:4})).join('\t')).join('\n');
@@ -22599,20 +22612,20 @@ function plannerPortalClipboardData(rows,disc,groups){
 async function plannerCopyFivePortalGrades(rows,disc,groups){
  try{const data=plannerPortalClipboardData(rows,disc,groups);if(!navigator.clipboard?.write||typeof ClipboardItem==='undefined')throw Error('O navegador não permite copiar o formato necessário. Use o Edge com o Planner aberto por HTTPS.');
  await navigator.clipboard.write([new ClipboardItem({'text/plain':new Blob([data.text],{type:'text/plain'}),'text/html':new Blob([data.html],{type:'text/html'})})]);
- const dialog=plannerDialog('plannerPortalPasteReady','Cinco notas por aluno copiadas','<p>Na tela de notas do portal, clique no primeiro campo e pressione <strong>Ctrl + V</strong>. Com a extensão local Planner SENAI instalada, será aberta a prévia por aluno e aula. Confira e clique em Preencher e confirmar campos.</p><p><strong>É necessário instalar a extensão uma vez.</strong> Sem ela, o navegador pode juntar tudo no primeiro campo. O Planner sozinho não consegue modificar a outra página.</p><p>Instalação: extraia o ZIP fornecido, abra edge://extensions, ative Modo do desenvolvedor e escolha Carregar sem compactação. Selecione a pasta que contém manifest.json. Depois, recarregue o portal.</p><p>O total não é copiado. Notas pendentes ficam em branco; notas existentes são preservadas. Você salva no portal após revisar.</p>');
+ const dialog=plannerDialog('plannerPortalPasteReady','Notas por aluno copiadas','<p>Na tela de notas do portal, clique no primeiro campo e pressione <strong>Ctrl + V</strong>. Com a extensão local Planner SENAI instalada, será aberta a prévia por aluno e aula. Confira e clique em Preencher e confirmar campos.</p><p><strong>É necessário instalar a extensão uma vez.</strong> Sem ela, o navegador pode juntar tudo no primeiro campo. O Planner sozinho não consegue modificar a outra página.</p><p>Instalação: extraia o ZIP fornecido, abra edge://extensions, ative Modo do desenvolvedor e escolha Carregar sem compactação. Selecione a pasta que contém manifest.json. Depois, recarregue o portal.</p><p>O total não é copiado. Notas pendentes ficam em branco; notas existentes são preservadas. Você salva no portal após revisar.</p>');
  }catch(error){showToast(error.message,true);}
 }
 
 function plannerPortalCommaSequence(rows,groups){
- if(groups.length!==5||groups.some((g,i)=>g.label!=='Aula '+(i+1)))throw Error('Selecione uma disciplina com Aula 1 a Aula 5.');
+ if(!groups.length||groups.length>30||groups.some(g=>!/^Aula \d+$/.test(g.label))||new Set(groups.map(g=>g.label)).size!==groups.length)throw Error('Confira as aulas configuradas nesta disciplina.');
  if(!rows.length)throw Error('Não há alunos para copiar.');
- if(rows.some(r=>r.values.length!==5||r.values.some(v=>v.pending)))throw Error('Há notas pendentes. Complete os lançamentos antes de copiar a sequência para não deslocar as notas.');
+ if(rows.some(r=>r.values.length!==groups.length||r.values.some(v=>v.pending)))throw Error('Há notas pendentes. Complete os lançamentos antes de copiar a sequência para não deslocar as notas.');
  if(rows.some(r=>r.values.some(v=>!Number.isFinite(v.score)||v.score<0||v.score>v.max)))throw Error('Confira os valores das notas antes de copiar.');
  return rows.flatMap(r=>r.values.map(v=>v.score.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}))).join(', ');
 }
 async function plannerCopyPortalSequence(rows,groups){
  try{const text=plannerPortalCommaSequence(rows,groups);let copied=false;try{if(navigator.clipboard?.write&&typeof ClipboardItem!=='undefined'){const disc=document.getElementById('neadDisc').value,data=plannerPortalClipboardData(rows,disc,groups);await navigator.clipboard.write([new ClipboardItem({'text/plain':new Blob(['SENAI_PLANNER_V1\n'+JSON.stringify(data.payload)],{type:'text/plain'}),'text/html':new Blob([data.html],{type:'text/html'})})]);}else{const disc=document.getElementById('neadDisc').value,data=plannerPortalClipboardData(rows,disc,groups);await navigator.clipboard.writeText('SENAI_PLANNER_V1\n'+JSON.stringify(data.payload));}copied=true;}catch{}
- const dialog=plannerDialog('plannerPortalSequence','Notas em sequência','<p id="portalSequenceMessage"></p><p>Cinco notas de cada aluno, na ordem exibida no Planner: Aula 1 a Aula 5, depois o próximo aluno. Sem nomes, cabeçalho ou total. Valores formatados com duas casas decimais; os lançamentos originais são preservados.</p><textarea aria-label="Notas separadas por vírgula e espaço" style="width:100%;min-height:140px"></textarea><p>Com a extensão Planner SENAI instalada: use este botão de cópia, clique no primeiro campo do portal e pressione Ctrl+V. A extensão abrirá uma prévia para conferir e preencher. Sem a extensão, copiar esta sequência não garante a distribuição entre os campos. Não recopie o texto desta caixa: use o botão para manter os dados de identificação dos alunos. Confira o resultado antes de salvar.</p>');dialog.querySelector('#portalSequenceMessage').textContent=copied?'Dados copiados para a extensão. No portal, procure o indicador Planner SENAI 1.6 ativo.':'Selecione o texto abaixo e pressione Ctrl+C.';const area=dialog.querySelector('textarea');area.value=text;if(!copied){area.focus();area.select();}
+ const dialog=plannerDialog('plannerPortalSequence','Notas em sequência','<p id="portalSequenceMessage"></p><p>Notas de cada aluno, na ordem das aulas exibidas no Planner, depois o próximo aluno. Sem nomes, cabeçalho ou total. Valores formatados com duas casas decimais; os lançamentos originais são preservados.</p><textarea aria-label="Notas separadas por vírgula e espaço" style="width:100%;min-height:140px"></textarea><p>Com a extensão Planner SENAI instalada: use este botão de cópia, clique no primeiro campo do portal e pressione Ctrl+V. A extensão abrirá uma prévia para conferir e preencher. Sem a extensão, copiar esta sequência não garante a distribuição entre os campos. Não recopie o texto desta caixa: use o botão para manter os dados de identificação dos alunos. Confira o resultado antes de salvar.</p>');dialog.querySelector('#portalSequenceMessage').textContent=copied?'Dados copiados para a extensão. No portal, procure o indicador Planner SENAI 1.7 ativo.':'Selecione o texto abaixo e pressione Ctrl+C.';const area=dialog.querySelector('textarea');area.value=text;if(!copied){area.focus();area.select();}
  }catch(error){showToast(error.message,true);}
 }
 
@@ -22715,6 +22728,34 @@ const documentReportPreview=renderArtvacPreview;renderArtvacPreview=function(...
 fdocEnsureTasks();if(state.view==='frequencia')renderFreq();else if(state.view==='inicio')renderInicio();
 
 const documentArtvacRecord=openArtvacRecord;openArtvacRecord=function(...args){const result=documentArtvacRecord.apply(this,args),select=document.getElementById('avDocument');if(select)for(const [id,label]of Object.entries(FDOC_TYPES))if(![...select.options].some(o=>o.value===id))select.add(new Option(label,id));return result;};
+
+function plannerSidebarPosition(){
+ const header=document.querySelector('.brand-header');if(header)document.documentElement.style.setProperty('--planner-sidebar-top',Math.max(0,header.getBoundingClientRect().bottom)+'px');
+}
+function plannerSetSidebarCollapsed(collapsed,{persist=true}={}){
+ const sidebar=document.querySelector('.app-body > .sidebar'),button=document.getElementById('plannerSidebarToggle');if(!sidebar||!button)return;
+ if(collapsed&&sidebar.contains(document.activeElement))button.focus();
+ document.documentElement.classList.toggle('planner-sidebar-collapsed',collapsed);sidebar.hidden=collapsed;sidebar.setAttribute('aria-hidden',String(collapsed));
+ const overlayOpen=window.matchMedia('(max-width: 1024px)').matches&&!collapsed;
+ document.documentElement.classList.toggle('planner-sidebar-overlay-open',overlayOpen);
+ const backdrop=document.getElementById('plannerSidebarBackdrop');if(backdrop)backdrop.hidden=!overlayOpen;
+ plannerSidebarPosition();
+ button.setAttribute('aria-expanded',String(!collapsed));button.setAttribute('aria-label',collapsed?'Mostrar menu lateral':'Esconder menu lateral');button.title=collapsed?'Mostrar menu lateral':'Esconder menu lateral';
+ if(persist)try{localStorage.setItem('planner_sidebar_collapsed',String(collapsed));}catch{}
+ window.dispatchEvent(new Event('resize'));
+}
+function plannerInstallSidebarToggle(){
+ const sidebar=document.querySelector('.app-body > .sidebar'),header=document.querySelector('.brand-header .brand-left');if(!sidebar||!header||document.getElementById('plannerSidebarToggle'))return;
+ if(!sidebar.id)sidebar.id='plannerSidebar';const button=document.createElement('button');button.id='plannerSidebarToggle';button.type='button';button.setAttribute('aria-controls',sidebar.id);button.innerHTML='<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';const compact=window.matchMedia('(max-width: 1024px)');button.onclick=()=>plannerSetSidebarCollapsed(!document.documentElement.classList.contains('planner-sidebar-collapsed'),{persist:!compact.matches});header.prepend(button);
+ const backdrop=document.createElement('button');backdrop.id='plannerSidebarBackdrop';backdrop.type='button';backdrop.tabIndex=-1;backdrop.hidden=true;backdrop.setAttribute('aria-label','Fechar menu lateral');backdrop.onclick=()=>{plannerSetSidebarCollapsed(true,{persist:false});button.focus();};document.body.append(backdrop);
+ sidebar.addEventListener('click',event=>{const item=event.target.closest?.('.sidebar-item');if(compact.matches&&item&&!item.disabled&&sidebar.contains(item))plannerSetSidebarCollapsed(true,{persist:false});});
+ document.addEventListener('click',event=>{if(compact.matches&&document.documentElement.classList.contains('planner-sidebar-overlay-open')&&!sidebar.contains(event.target)&&!button.contains(event.target))plannerSetSidebarCollapsed(true,{persist:false});});
+ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&compact.matches&&document.documentElement.classList.contains('planner-sidebar-overlay-open')){plannerSetSidebarCollapsed(true,{persist:false});button.focus();}});
+ window.addEventListener('resize',plannerSidebarPosition);
+ const adapt=()=>plannerSetSidebarCollapsed(compact.matches,{persist:false});
+ if(compact.addEventListener)compact.addEventListener('change',adapt);else compact.addListener(adapt);adapt();
+}
+plannerInstallSidebarToggle();
 
 if(state.view==='ead')epRender();
 </script>
